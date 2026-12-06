@@ -325,3 +325,7 @@ details.names pre{white-space:pre-wrap;font-size:12.5px}
 .doc .cap{font-size:14px;color:var(--mut);margin:0 0 28px}
 .tabs.dense:not(.many) .tab .t,.tabs.dense .tab .t{font-size:21px}
 .tabs.dense .tab .p{font-size:13.5px}
+.tabs.dense.tight .tab .t{font-size:17px;letter-spacing:-.02em}
+.tabs.dense.tight .tab .p{font-size:12.5px}
+@media(max-width:700px){.doc table{display:block;max-width:100%;overflow-x:auto}.doc pre{max-width:100%;overflow-x:auto}}
+.sn{font-size:.86em;color:var(--mut)!important;font-family:inherit!important;white-space:nowrap}.sn em{font-style:italic}

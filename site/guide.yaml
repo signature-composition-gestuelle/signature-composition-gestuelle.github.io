@@ -3,6 +3,7 @@
 #   onglet     nom court de l'onglet sur la page Interface ; court : sa description
 #   but        à quoi sert ce script, en une ou deux phrases
 #   avant      à faire avant de jouer (facultatif)
+#   etapes     texte libre en Markdown (facultatif) : mode d'emploi, avant les réglages
 #   essentiels [nom, texte] : les réglages qu'on touche le plus, dans l'ordre d'importance
 #   fins       [nom, texte] : réglages fins, pour aller plus loin
 #   ignores    réglages volontairement absents du guide (envoi OSC : le voyant du script suffit)
@@ -194,6 +195,82 @@ draw_stroke:
     - ["Les tracés finissent par un crochet", "Monter « Couper à la fin »."]
     - ["Les petites figures sont annulées", "Baisser « Longueur min » ou « Durée min »."]
   exemple: "/draw_stroke/hand both"
+
+unistroke:
+  onglet: "Figures"
+  court: "Apprendre et reconnaître les tracés."
+  but: "Reconnaît les figures dessinées dans l'air (un cercle, un huit, un chiffre…) et envoie leur nom à Max. On lui apprend ses propres gestes, quelques exemples suffisent, et on choisit lesquels sont actifs à chaque moment de la pièce."
+  avant: "Le dessin lui-même se règle dans [Tracés](../draw_stroke/index.html) : quelle main, quel geste commence et finit le trait. Vérifier d'abord qu'un trait apparaît. Pour jouer des deux mains, choisir « Les deux » dans Tracés **et** ici."
+  etapes: |
+    ## Apprendre un geste
+
+    1. Écrire son nom dans **Nom du geste**, sans espace : `cercle`.
+    2. Mettre **Mode d'apprentissage** sur **À valider**.
+    3. Dessiner la figure 5 à 10 fois, comme on la jouera. Chaque tracé attend dans une file.
+    4. Pour chacun, **Accepter** s'il est bon, **Refuser** s'il est raté. Le plus ancien passe en premier.
+    5. Remettre le mode sur **Non** avant de jouer.
+
+    La pièce s'enregistre toute seule. Pour un autre geste, changer le nom et recommencer : le nom compte au moment où l'on accepte.
+
+    ## Jouer
+
+    À la fin de chaque tracé, Max reçoit sur le port 10301 :
+
+    | Message | Contenu |
+    |---|---|
+    | `/unistroke/result` | côté (0 gauche, 1 droite), nom, score, écart, meilleur |
+
+    Le **nom** est celui du geste, ou bien :
+
+    - `unknown` : aucun geste ne ressemble assez (score trop bas) ;
+    - `ambiguous` : deux gestes se ressemblent trop pour choisir ;
+    - `none` : aucun geste appris, ou aucun parmi les gestes actifs.
+
+    ## Changer de vocabulaire en cours de pièce
+
+    Moins il y a de gestes actifs, plus la reconnaissance est sûre. Max peut en choisir quelques-uns à chaque section, avec un message vers `[s to_sig_interface]` :
+
+    - `/unistroke/active un deux` : seuls « un » et « deux » sont reconnus ;
+    - `/unistroke/active *` : tous les gestes.
+  essentiels:
+    - [name, "Le nom du geste qu'on apprend, sans espace."]
+    - [learnmode, "Non pour jouer ; À valider pour apprendre en triant ; Tout apprendre pour garder chaque tracé sans trier."]
+    - [accept, "Apprend le plus ancien tracé en attente, sous le nom en cours."]
+    - [refuse, "Jette le plus ancien tracé en attente."]
+    - [active, "Les gestes reconnus en ce moment, séparés par des espaces. Vide ou * : tous."]
+    - [reject, "L'exigence : plus haut, il faut dessiner plus juste. 0,88 est strict ; 0,70 accepte des tracés plus libres."]
+    - [minmargin, "L'avance que le geste le plus proche doit avoir sur le suivant. Monter si deux gestes se confondent."]
+    - [piece, "La pièce : chaque pièce a son propre fichier de gestes."]
+    - [side, "La main dont on reconnaît les tracés : droite, gauche, ou les deux."]
+  fins:
+    - [known, "La liste des gestes de la pièce (à lire seulement)."]
+    - [queuecount, "Combien de tracés attendent d'être acceptés ou refusés (à lire seulement)."]
+    - [acceptall, "Apprend d'un coup tous les tracés en attente."]
+    - [clearqueue, "Jette tous les tracés en attente."]
+    - [undo, "Retire le dernier exemple appris."]
+    - [forget, "Retire de la pièce le geste du nom en cours, avec tous ses exemples."]
+    - [newname, "Le nouveau nom, pour renommer le geste."]
+    - [rename, "Renomme le geste en cours. Si le nouveau nom existe déjà, les deux gestes sont réunis."]
+    - [saveas, "Le nom d'une nouvelle pièce, copiée de celle-ci."]
+    - [saveasgo, "Crée cette nouvelle pièce."]
+    - [lexicon, "Les gestes gardés dans le lexique, pour toutes les pièces (à lire seulement)."]
+    - [exportlex, "Copie le geste en cours dans le lexique, pour le reprendre dans une autre pièce."]
+    - [addnames, "Les gestes du lexique à ajouter à la pièce, séparés par des espaces."]
+    - [addlex, "Ajoute ces gestes à la pièce."]
+    - [rotate, "Reconnaît aussi la figure penchée, jusqu'à 45°. Laisser coupé si le sens compte."]
+    - [npoints, "La finesse de la comparaison. 32 suffit ; 48 à 64 pour des figures compliquées."]
+    - [strictframe, "Ignore les gestes appris avec un autre repère ou un autre miroir (laisser actif)."]
+    - [holdtime, "Combien de temps le dernier tracé reste affiché à l'image."]
+  ignores: [folder, saveasreplace, allowclear, queuemax, exportname, exportreplace, importfile, importmode, augment, augangle, augscale, augnoise, augtrim, oscsend, sendstroke, sendvector]
+  symptomes:
+    - ["Les tracés sont souvent « inconnu »", "Baisser « Score minimal », ou apprendre quelques exemples de plus, dessinés comme en jeu."]
+    - ["Les tracés sont souvent « ambigu »", "Baisser « Écart minimal », réduire les gestes actifs, ou choisir des figures plus différentes."]
+    - ["Un geste est pris pour un autre", "Monter « Écart minimal », et retirer les mauvais exemples."]
+    - ["N'importe quel mouvement est reconnu", "Monter « Score minimal »."]
+    - ["« aucun modèle » s'affiche", "Vérifier la pièce et les gestes actifs ; le repère ou le miroir de Tracés a peut-être changé depuis l'apprentissage."]
+    - ["Rien ne se passe après un tracé", "Le tracé est sans doute annulé, ou fait de l'autre main : voir [Tracés](../draw_stroke/index.html), et « Tracés de la main » ici."]
+    - ["Les gestes appris n'apparaissent pas", "Le mode À valider attend qu'on appuie sur Accepter."]
+  exemple: "/unistroke/active un deux"
 
 vimu:
   onglet: "Capteurs"

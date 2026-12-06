@@ -374,7 +374,7 @@ scripts:
   draw_stroke:
     file: touchdesigner/10_draw_stroke.py
     slug: 10-draw-stroke
-    intro: "Tracés pour la reconnaissance des figures (dans TouchDesigner par 14_unistroke, ou dans Max par unistroke.js) : un geste de la main commence le tracé, un autre le termine. Trois gestes au choix : poing fermé, main ouverte ou index tendu. Si la main est perdue pendant le tracé, le poignet de la pose prend le relais."
+    intro: "Tracés pour la reconnaissance des figures (dans TouchDesigner, par 14_unistroke) : un geste de la main commence le tracé, un autre le termine. Trois gestes au choix : poing fermé, main ouverte ou index tendu. Si la main est perdue pendant le tracé, le poignet de la pose prend le relais."
     params:
       drawmode:
         quoi: "Le geste qui dessine. Poing fermé : la main se ferme = début, se rouvre = fin. Main ouverte : la main s'ouvre = début, se ferme = fin. Index tendu : index presque droit et les trois autres doigts repliés (pouce libre) = début, index replié ou main ouverte = fin ; le point suivi est alors le bout de l'index (sinon le centre de la paume)."
@@ -598,9 +598,7 @@ scripts:
   unistroke:
     file: touchdesigner/14_unistroke.py
     slug: 14-unistroke
-    kind: panneau
-    intro: "Reconnaissance des figures tracées par 10_draw_stroke, dans TouchDesigner (même calcul que unistroke.js dans Max) : modèles par pièce, apprentissage avec file d'attente, gestes actifs, lexique, export pour FluCoMa."
-    provisoire: "Ce script n'a pas encore d'alias dans la table bridge_alias du pont : ses réglages se font dans son panneau, dans TouchDesigner. Pour les régler depuis l'interface Max, ajouter l'alias unistroke dans bridge_alias (les noms ci-dessous deviendront /unistroke/<nom>)."
+    intro: "Reconnaissance des figures tracées par 10_draw_stroke, dans TouchDesigner : modèles par pièce, apprentissage avec file d'attente, gestes actifs, lexique, export pour FluCoMa."
     params:
       drawop:
         quoi: "Le Script CHOP de 10_draw_stroke dont les tracés sont reconnus (lus dans sa mémoire)."
@@ -672,7 +670,7 @@ scripts:
       addlex:
         quoi: "Bouton : ajoute ces gestes du lexique à la pièce."
       importfile:
-        quoi: "Fichier à importer : nom d'une pièce du dossier, d'un geste du lexique, ou chemin complet (y compris un fichier écrit par unistroke.js dans Max)."
+        quoi: "Fichier à importer : nom d'une pièce du dossier, d'un geste du lexique, ou chemin complet."
       importmode:
         quoi: "Fusionner avec les modèles actuels, ou les remplacer."
       import:
@@ -684,8 +682,8 @@ scripts:
         quoi: "Insensible à la rotation : une figure tournée (jusqu'à ±45°) est reconnue comme la même."
         regler: "Couper si deux gestes ne diffèrent que par leur orientation (par exemple une ligne vers le haut et vers la droite)."
       reject:
-        quoi: "Score minimal : sous ce score, le résultat est « unknown ». Le score n'est pas une probabilité : un bon tracé donne 0,90 à 0,95."
-        tests: "≈ 0,88 retenu."
+        quoi: "Score minimal : sous ce score, le résultat est « unknown ». Le score n'est pas une probabilité : un bon tracé donne souvent 0,80 à 0,95."
+        tests: "0,88 est strict ; 0,70 laisse passer des tracés plus libres (valeur utilisée en jeu)."
       minmargin:
         quoi: "Écart minimal entre le premier et le deuxième geste : en dessous, le résultat est « ambiguous »."
         tests: "≈ 0,05 retenu."
@@ -720,8 +718,7 @@ scripts:
     file: touchdesigner/15_points_out.py
     slug: 15-points-out
     kind: panneau
-    intro: "Tous les points du squelette (33) et des deux mains (21 + 21) dans un format fixe, à chaque nouvelle donnée de MediaPipe : pour envoyer le corps entier à un autre logiciel (vidéo, autre TouchDesigner…)."
-    provisoire: "Ce script n'a pas encore d'alias dans la table bridge_alias du pont : ses réglages se font dans son panneau, dans TouchDesigner. Pour les régler depuis l'interface Max, ajouter un alias (par exemple points_out) dans bridge_alias."
+    intro: "Tous les points du squelette (33) et des deux mains (21 + 21) dans un format fixe, à chaque nouvelle donnée de MediaPipe : pour envoyer le corps entier à un autre programme (vidéo, autre TouchDesigner…). Le format est décrit dans la [fiche du script](../../../scripts/15-points-out/index.html)."
     params:
       minscore:
         quoi: "Score minimal d'une main (handedness) ; en dessous, la main est envoyée comme absente (valid = 0, des zéros)."

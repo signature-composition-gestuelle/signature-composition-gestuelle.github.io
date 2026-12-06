@@ -12,7 +12,7 @@ Le principe de composition : la forme repose sur les gestes sûrs (postures, tê
 
 ## Les outils
 
-La chaîne actuelle détecte le corps et les mains avec MediaPipe dans TouchDesigner, et envoie ses mesures en OSC à Max, où se font la reconnaissance (FluCoMa, $1) et le son. Elle n'en dépend pas : d'autres capteurs (centrales inertielles R-IoT, piézos) ou d'autres logiciels peuvent s'y brancher, puisque tout passe par des messages OSC documentés ici.
+La chaîne actuelle détecte le corps et les mains avec MediaPipe dans TouchDesigner, y reconnaît les figures tracées ($1), et envoie le tout en OSC à Max, où se font la reconnaissance des postures (FluCoMa) et le son. Elle n'en dépend pas : d'autres capteurs (centrales inertielles R-IoT, piézos) ou d'autres logiciels peuvent s'y brancher, puisque tout passe par des messages OSC documentés ici.
 
 Ce site documente les scripts et les patchs, ce qu'ils mesurent et ce qu'ils envoient, pour pouvoir les reprendre, les faire évoluer et les partager.
 

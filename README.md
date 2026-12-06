@@ -8,8 +8,8 @@ Détection du geste avec MediaPipe dans TouchDesigner, envoi en OSC (Open Sound 
 
 | Dossier | Contenu |
 |---|---|
-| `touchdesigner/` | scripts Python à coller dans les Script CHOP / DAT (01 à 11) et petits outils (`outils/`) |
-| `max/` | `unistroke.js` (reconnaissance de tracés $1) et `vimu-sampler/` (sampler piloté par les capteurs virtuels) |
+| `touchdesigner/` | scripts Python à coller dans les Script CHOP / DAT (00 à 15) et petits outils (`outils/`) |
+| `max/` | `td-params/` (interface de réglage des scripts) et `vimu-sampler/` (sampler piloté par les capteurs virtuels) |
 | `site/`, `_atelier/` | sources et générateur du site de documentation |
 
 ## Chaîne technique

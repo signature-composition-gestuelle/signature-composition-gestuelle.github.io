@@ -5,7 +5,7 @@ python3 _atelier/build.py <racine du dépôt> <dossier de sortie>
 
 Sources :
   site/scripts.yaml   description des scripts (résumé, entrées, sorties, messages OSC, notes)
-  site/pages/*.md     pages de texte (démarrer, conventions, tests, patch, interface)
+  site/pages/*.md     pages de texte (démarrer, conventions, patch, interface)
   site/params.yaml    explications des paramètres (Interface › Référence, une sous-page par alias)
   site/guide.yaml     textes pour le musicien (page Interface, une sous-page par script)
   site/images/        images des pages (captures de l'interface…)
@@ -23,7 +23,7 @@ md = lambda s: markdown.markdown(re.sub(r'(^|\n)([^|\n][^\n]*)\n(- |\d+\. |\|)',
 mdi = lambda s: re.sub(r'^<p>|</p>$', '', md(str(s)).strip())
 RATE = {'continu': 'en continu', 'donnee': 'à chaque donnée', 'evenement': 'par événement'}
 NAV = [('apropos', 'À propos'), ('oeuvres', 'Œuvres'), ('evenements', 'Événements'), ('framework', 'Framework')]
-FW = {'demarrer', 'scripts', 'osc', 'interface', 'conventions', 'tests', 'patch', 'framework'}
+FW = {'demarrer', 'scripts', 'osc', 'interface', 'conventions', 'patch', 'framework'}
 LIC = (f'Code <a href="{REPO}/blob/main/LICENSE">MIT</a> · textes '
        '<a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>')
 
@@ -253,11 +253,12 @@ def script_page(s, ports, by_slug):
                     for k, t in ([('n', n) for n in s.get('notes', [])] + ([('max', s['max'])] if s.get('max') else [])))
     body = (f'<div class="shead"><span class="meta">{"".join(meta)}</span><h1>{esc(s["title"])}</h1>'
             f'<p class="lead">{mdi(s["summary"])}</p></div>'
-            f'<section class="s" style="padding-top:24px"><h2>Ce qu\'il envoie</h2>{osc}</section>'
-            f'<section class="s"><h2>Entrées et sorties</h2><div class="notes">'
+            f'<section class="s" style="padding-top:24px"><h2>Envois OSC</h2>{osc}</section>'
+            + (f'<section class="s"><div class="doc">{md(s["doc"])}</div></section>' if s.get('doc') else '') +
+            f'<section class="s"><h2>TouchDesigner : entrées et sorties</h2><div class="notes">'
             f'<div class="note"><span class="k">Entrées</span><div><p>{mdi(s["inputs"])}</p></div></div>'
             f'<div class="note"><span class="k">Sorties CHOP</span><div><p>{mdi(s["chop"])}</p></div></div></div></section>'
-            f'<section class="s"><h2>Réglages</h2>{params_table(params)}'
+            f'<section class="s"><h2>TouchDesigner : paramètres du panneau de contrôle</h2>{params_table(params)}'
             + ''.join(f'<p><a href="../../interface/{a if a in GUIDE_ALIASES else "reference/" + a}/index.html">'
                       + ('Le sens de chaque réglage' if a in PANNEAU_ALIASES else 'Régler depuis Max') + f' ({esc(a)}) →</a></p>' for a in SLUG_ALIAS.get(s['slug'], []))
             + f'<p style="font-size:14px;color:var(--mut)">Lu dans le code du script (panneau de paramètres, après Setup Parameters).</p></section>'
@@ -275,7 +276,7 @@ def overview(spec, depth):
         for s in ss:
             for j, o in enumerate(s['osc']):
                 port = spec['ports'].get(o.get('dat'), {}).get('port', '')
-                name = f'<a href="{r}{s["slug"]}/index.html"><b>{esc(s["id"])}</b> {esc(s["title"])}</a>' if j == 0 else ''
+                name = f'<a href="{r}{s["slug"]}/index.html">{esc(s["title"])} {script_label(s)}</a>' if j == 0 else ''
                 rows += (f'<tr><td>{name}</td><td class="m">{esc(o["addr"])}</td><td class="n">{esc(o.get("n", ""))}</td>'
                          f'<td class="n">{RATE.get(o.get("rate"), "")}</td><td class="n">{port}</td></tr>')
     return (f'<div class="wide"><table class="tbl"><thead><tr><th>Script</th><th>Adresse</th><th>Valeurs</th>'
@@ -302,15 +303,14 @@ TABS = [('apropos', 'À propos', 'Le projet, l\u2019équipe, les partenaires.'),
         ('evenements', 'Événements', 'Résidences, journées d\u2019étude, ateliers, concerts.'),
         ('framework', 'Framework', 'Les outils : scripts, messages OSC, réglages.')]
 FW_TABS = [('demarrer', 'Démarrer', 'Installer, ouvrir le patch, premier essai, ports.'),
-           ('scripts', 'Scripts', 'Une fiche par script, et ce que chacun envoie.'),
+           ('scripts', 'Scripts', 'Ce que chaque script envoie.'),
            ('osc', 'OSC', 'Toutes les adresses, par port, valeur par valeur.'),
            ('interface', 'Interface', 'Régler les gestes depuis Max : l\u2019écran, les presets, chaque réglage.'),
            ('conventions', 'Conventions', 'La chaîne, les repères, les mains, le miroir.'),
-           ('tests', 'Tests', 'Résultats et réglages retenus.'),
            ('patch', 'Patch', 'Le patch TouchDesigner et les patchs Max (vimu-sampler).')]
 
 def tabs_html(tabs, r, desc=True):
-    cls = ('tabs many' if len(tabs) > 4 else 'tabs') + (' dense' if len(tabs) > 8 else '')
+    cls = ('tabs many' if len(tabs) > 4 else 'tabs') + (' dense' if len(tabs) > 8 else '') + (' tight' if len(tabs) > 10 else '')
     cols = ''.join(f'<a class="tab" href="{r}{k}/index.html"><span class="t">{t}</span>' + (f'<span class="p">{p}</span>' if desc else '') + '</a>' for k, t, p in tabs)
     return f'<nav class="{cls}" style="--n:{len(tabs)}" aria-label="Rubriques">{cols}</nav>'
 
@@ -339,17 +339,25 @@ def framework_hub():
             + scope('signature-framework', ntabs=len(FW_TABS), label='') + tabs_html(FW_TABS, '../'))
     write('framework/index.html', shell('Framework · SigNature', 1, 'framework', body))
 
+def script_label(s):
+    """« (script 15 points_out) », le nom en italique ; rien pour un script sans fichier."""
+    if not s.get('file'):
+        return ''
+    m = re.match(r'(?:(\d+)_)?(.+)$', Path(s['file']).stem)
+    return f'<span class="sn">(script {m[1] + " " if m[1] else ""}<em>{esc(m[2])}</em>)</span>'
+
 def scripts_index(spec):
     cells = ''
     for g in spec['groups']:
-        lis = ''.join(f'<li><a href="{s["slug"]}/index.html"><span>{esc(s["id"])}</span>{esc(s["title"])}</a></li>'
+        lis = ''.join(f'<li><a href="{s["slug"]}/index.html">{esc(s["title"])} {script_label(s)}</a></li>'
                       for s in spec['scripts'] if s['group'] == g['id'])
         cells += f'<div><h3>{esc(g["title"])}</h3><ul>{lis}</ul></div>'
-    body = (f'<div class="ctitle"><h1>Scripts</h1><p class="lead" style="max-width:62ch">Chaque script se colle dans le DAT de callbacks d\'un Script CHOP, puis Setup Parameters. '
-            f'Une fiche par script : ce qu\'il envoie, ses entrées et sorties, ses réglages.</p></div>'
+    body = (f'<div class="ctitle"><h1>Scripts</h1><p class="lead" style="max-width:62ch">Ces scripts se trouvent dans TouchDesigner. Chacun s\u2019occupe d\u2019un traitement particulier des données de MediaPipe. '
+            f'Chaque fiche décrit ce que le script envoie en OSC, ses entrées et sorties dans TouchDesigner, '
+            f'et les paramètres modifiables dans son panneau de contrôle.</p></div>'
             + scope('signature-scripts', H=120, label='') + f'<section class="s" style="padding-top:48px"><div class="groups">{cells}</div></section>'
-            + f'<section class="s"><h2>Ce que chaque script envoie</h2>'
-              f'<p style="color:var(--mut)">Cliquer sur un script pour le détail des valeurs. Le port est celui du patch.</p>'
+            + f'<section class="s"><h2>Aperçu des envois OSC</h2>'
+              f'<p style="color:var(--mut)">Un résumé de ce que chaque script envoie. Cliquer sur un script pour le détail des valeurs. Le port est celui du patch TouchDesigner.</p>'
               f'{overview(spec, 0)}</section>')
     write('scripts/index.html', shell('Scripts · SigNature', 1, 'scripts', body))
 
@@ -683,6 +691,8 @@ def guide_pages(spec):
                 f'<p class="lead">{mdi(g.get("but", ""))}</p></div>')
         if g.get('avant'):
             body += f'<div class="notes" style="margin-top:28px"><div class="note warn"><span class="k">Avant de jouer</span><div><p>{mdi(g["avant"])}</p></div></div></div>'
+        if g.get('etapes'):
+            body += f'<section class="s"><div class="doc">{md(g["etapes"])}</div></section>'
         for key, h2 in (('essentiels', 'Les réglages importants'), ('fins', 'Pour aller plus loin')):
             blocks = ''
             for name, text in g.get(key) or []:
@@ -721,7 +731,7 @@ def guide_pages(spec):
         body = f'<nav class="jump" style="margin-top:28px" aria-label="Pages de l\u2019interface">{jump}</nav>' + body
         write(f'interface/{alias}/index.html', shell(f'{title} · Interface · SigNature', 2, 'interface', body,
                                                    trail=(('Interface', 'interface/index.html'),)))
-    absent = [a for a in P['scripts'] if a not in G and P['scripts'][a].get('kind') != 'td']
+    absent = [a for a in P['scripts'] if a not in G and P['scripts'][a].get('kind') not in ('td', 'panneau')]
     table = (f'<div class="wide"><table class="tbl"><thead><tr><th>Script</th><th>À quoi il sert</th><th>Dans la liste</th></tr></thead>'
              f'<tbody>{rows}</tbody></table></div>')
     if absent:
@@ -772,7 +782,7 @@ def main():
     for s in spec['scripts']:
         script_page(s, spec['ports'], by_slug)
     home(spec); framework_hub(); scripts_index(spec); osc_index(spec)
-    for p in ('demarrer', 'conventions', 'tests', 'patch', 'apropos', 'oeuvres', 'evenements'):
+    for p in ('demarrer', 'conventions', 'patch', 'apropos', 'oeuvres', 'evenements'):
         text_page(p)
     guide_pages(spec)
     text_page('interface_reference', {'parametres': ptable}, out='interface/reference/index.html', depth=2, here='interface', trail=(('Interface', 'interface/index.html'),))
