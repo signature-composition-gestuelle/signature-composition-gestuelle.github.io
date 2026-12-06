@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# TouchDesigner : sauvegardes automatiques
+Backup/
+*.[0-9]*.toe
+
+# Python
+__pycache__/
+*.pyc
+
+# Médias lourds (enregistrements de tests, sons)
+*.wav
+*.aif
+*.aiff
+*.mp3
+*.flac
+*.mov
+*.mp4
+
+# site construit
+_site/
+
+# Interface td-params : réglages personnels et versions de travail du patch
+max/td-params/sig_tdparams_config.json
+max/td-params/sig_tdparams_[0-9]*.maxpat
+max/td-params/presets/*copy*.json
+max/td-params/.test_ecriture
+
+# vimu-sampler : réglages de la machine (lieux de sons, état) et copies de presets
+max/vimu-sampler/vimu_panel_config.json
+max/vimu-sampler/presets/*copy*.json

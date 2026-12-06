@@ -1,0 +1,750 @@
+# Explications des paramètres, pour la page « Interface » du site (référence des paramètres).
+# Les tableaux (libellés, pages, plages, défauts) sont lus dans le code des scripts (onSetupParameters) :
+# ici, seulement ce que le code ne dit pas. build.py signale les paramètres sans explication
+# et les explications qui ne correspondent plus à aucun paramètre.
+#
+# Pour chaque paramètre (nom en minuscules, comme dans les messages Max /<alias>/<nom>) :
+#   quoi      ce qu'il fait
+#   regler    quand et dans quel sens le changer
+#   ref       valeur de référence (réglage retenu par les tests), si elle diffère du défaut ou mérite d'être dite
+#   tests     ce que les tests ont montré
+#   confirmer true = explication déduite du code, à confirmer par Gilbert
+# « communs » : explications partagées, utilisées quand un script n'a pas d'entrée propre pour ce paramètre.
+# Version du 02.12.2026, 0 h 40.
+
+communs:
+  source:
+    quoi: "L'opérateur d'où le script lit ses données (DAT JSON de MediaPipe, ou CHOP d'un script précédent). Vide = l'entrée branchée sur le Script CHOP, quand le script en accepte une."
+    regler: "Seulement si le composant MediaPipe ou le script d'amont change de nom. Ce choix d'opérateur n'apparaît pas dans l'interface Max."
+  posesource:
+    quoi: "Le DAT pose_results du composant MediaPipe (JSON de la pose)."
+    regler: "Seulement si le composant MediaPipe change de nom. N'apparaît pas dans l'interface Max."
+  handsource:
+    quoi: "Le DAT hand_results du composant MediaPipe (JSON des mains)."
+    regler: "Seulement si le composant MediaPipe change de nom. N'apparaît pas dans l'interface Max."
+  oscdat:
+    quoi: "L'OSC Out DAT par lequel le script envoie (et donc le port de destination : oscout2 = 10301, oscout3 = 10004)."
+    regler: "Après chaque Setup Parameters, rechoisir oscout2 : la valeur par défaut du code est encore oscout1 (ancienne chaîne). N'apparaît pas dans l'interface Max."
+  minscore:
+    quoi: "Score minimal de la main (handedness) : une main dont MediaPipe est moins sûr est ignorée. Le score dit à quel point MediaPipe est sûr qu'il s'agit d'une main gauche ou droite."
+    regler: "Monter (0,6 à 0,8) si des mains fantômes ou des inversions gauche/droite apparaissent ; descendre si une main vraie disparaît trop souvent (éclairage faible, main de profil)."
+  swapsides:
+    quoi: "Échange gauche et droite après la détection de MediaPipe."
+    regler: "À vérifier une fois au début avec la main droite seule : si elle arrive comme main gauche, cocher. Verrouillé d'office dans l'interface : le changer en cours de pièce inverse tous les gestes."
+  minvis:
+    quoi: "Visibilité minimale des points utilisés (score de MediaPipe entre 0 et 1) : en dessous, le point est considéré comme non fiable et la mesure est suspendue."
+    regler: "Monter si des mesures sautent quand un membre sort du cadre ou est caché ; descendre si la mesure se coupe trop souvent alors que la personne est bien visible."
+  losstol:
+    quoi: "Durée pendant laquelle une perte de suivi est tolérée : si la main ou le corps revient avant, le geste en cours continue ; au-delà, l'état repart de zéro."
+    regler: "Monter si les gestes rapides sont coupés (la main se perd souvent au point le plus rapide, à cause du flou) ; descendre si un geste continue alors que la main a vraiment disparu."
+    tests: "300 ms retenus pour les frappes (frappes_test1 à 5)."
+  filteron:
+    quoi: "Active le filtre One Euro, un lissage qui s'adapte à la vitesse : fort au repos (enlève le tremblement), faible dans les mouvements rapides (garde la réactivité)."
+    regler: "Couper seulement pour comparer avec le signal brut."
+  mincutoff:
+    quoi: "One Euro : fréquence de coupure au repos, en Hz. Plus basse = plus lisse au repos, mais plus de retard sur les mouvements lents."
+    regler: "Descendre si le signal tremble à l'arrêt ; monter si le signal traîne derrière les gestes lents."
+  beta:
+    quoi: "One Euro : combien la coupure monte avec la vitesse. Plus haut = moins de retard dans les gestes rapides, mais plus de bruit."
+    regler: "Monter si les gestes rapides arrivent en retard ou écrasés ; descendre si le signal devient nerveux pendant les mouvements."
+  oscsend:
+    quoi: "Envoie (ou non) les messages OSC du script. Couper l'envoi n'arrête pas le calcul : les sorties CHOP restent à jour."
+    regler: "Le voyant du script dans la liste de l'interface coupe et rétablit tous les interrupteurs d'envoi d'un coup (« MUET »)."
+  printnames:
+    quoi: "Bouton : imprime dans le Textport de TouchDesigner la liste exacte des valeurs envoyées, dans l'ordre."
+    regler: "À utiliser pour vérifier un patch Max après un changement du script."
+  holdlast:
+    quoi: "Quand la mesure manque (corps ou main perdus), garde la dernière valeur au lieu d'envoyer des zéros. Le drapeau valid dit si la valeur est fraîche."
+    regler: "Laisser actif pour du son (pas de chute brutale à zéro) ; couper si Max doit voir immédiatement la perte dans les valeurs elles-mêmes."
+  mirrorx:
+    quoi: "Inverse l'axe x (effet miroir), pour que la droite de l'image corresponde à la droite de la personne vue de face, ou l'inverse."
+    regler: "À choisir une fois pour toutes avant d'enregistrer des modèles (postures, tracés) : le changer ensuite inverse le sens des gestes. Verrouillé d'office dans l'interface."
+  closet:
+    quoi: "Seuil de fermeture : la main passe à « fermée » quand son ouverture descend sous cette valeur (0 = poing, 1 = main grande ouverte)."
+    regler: "Avec « Ouverte au-dessus de », forme une hystérésis : entre les deux seuils, l'état ne change pas. Monter si le poing n'est pas reconnu ; descendre si la main se « ferme » toute seule en se relâchant."
+  opent:
+    quoi: "Seuil d'ouverture : la main repasse à « ouverte » quand son ouverture dépasse cette valeur."
+    regler: "Toujours au-dessus de « Fermée sous ». Écarter les deux seuils (0,35 / 0,55) évite que l'état clignote quand la main est à moitié ouverte."
+  fistdeg:
+    quoi: "Flexion totale des doigts (somme des angles des articulations, moyenne sur 4 doigts) qui correspond à un poing complet : sert à ramener l'ouverture entre 0 et 1."
+    regler: "Descendre si un poing serré n'atteint pas une ouverture proche de 0 (mains qui plient peu, poing vu de face) ; monter si une main à demi pliée compte déjà comme poing."
+
+scripts:
+
+  pose_img:
+    file: touchdesigner/01_pose_image.py
+    slug: 01-pose-image
+    intro: "Les 33 points de la pose en coordonnées image corrigées. Pas de réglage dans le panneau pour l'instant : le seul réglage est en tête du code."
+    provisoire: "Provisoire : le script n'a pas encore de paramètres exposés à Max (l'interface l'affiche en grisé). Le tableau ci-dessous est lu dans les réglages en tête du code."
+    params:
+      source:
+        quoi: "Chemin du DAT pose_results du composant MediaPipe."
+        regler: "Seulement si le composant MediaPipe change de nom."
+
+  body_feat_local:
+    file: touchdesigner/02_body_local_feat.py
+    slug: 02-body-local-feat
+    intro: "Repère du corps 2D (origine au centre du tronc, unité = diagonale du tronc) et sélection de points et d'angles pour la reconnaissance de postures."
+    params:
+      minvis:
+        quoi: "Visibilité minimale des 4 points du tronc (épaules, hanches). En dessous, l'échelle du repère n'est plus mise à jour (torso_ok = 0) : on garde la dernière échelle fiable."
+        regler: "Monter si le repère « respire » quand la personne se tourne ou sort à moitié du cadre."
+      scalesmooth:
+        quoi: "Lissage de l'échelle du repère (taille du tronc), à chaque image de TouchDesigner : 0 = l'échelle suit chaque mesure, 0,99 = presque figée."
+        regler: "Assez haut (0,9) pour que les coordonnées ne tremblent pas avec le bruit de la taille du tronc ; descendre si la personne avance ou recule beaucoup et que l'échelle met trop de temps à suivre."
+        confirmer: true
+      mirrorx:
+        quoi: "Miroir de x dans le repère du corps : la droite de la personne passe à gauche."
+        regler: "Coupé (0) : réglage validé en test ; la valeur par défaut du code est encore 1. Ne plus le changer une fois des postures enregistrées."
+        ref: 0
+      oscsend:
+        quoi: "Envoie /body : les 33 points (x, y, z, visibilité), l'échelle et torso_ok (134 valeurs)."
+      oscaddress:
+        quoi: "Adresse OSC des 33 points (/body)."
+        regler: "Verrouillée d'office dans l'interface. La changer oblige à changer le [route] dans Max."
+      featsend:
+        quoi: "Envoie /body/feat : les points choisis (x, y, visibilité) et 6 angles (30 valeurs)."
+        regler: "C'est le message du classifieur de postures dans Max (utiliser les 22 valeurs x, y et angles, sans les visibilités)."
+      feataddress:
+        quoi: "Adresse OSC de la sélection (/body/feat)."
+        regler: "Verrouillée d'office dans l'interface."
+      featpoints:
+        quoi: "Index MediaPipe des points envoyés dans /body/feat, séparés par des espaces (par défaut épaules, coudes, poignets, hanches : 11 12 13 14 15 16 23 24)."
+        regler: "Changer la liste change le nombre et l'ordre des valeurs : il faut réenregistrer le dataset du classifieur. Verrouillée d'office."
+
+  body3d:
+    file: touchdesigner/03_body3d_feat.py
+    slug: 03-body3d-feat
+    intro: "Repère du tronc en 3D (X vers la gauche de la personne, Y vers le haut, Z vers l'avant) et 24 features : directions des bras, poignets, distances, inclinaison, torsion."
+    params:
+      minvis:
+        quoi: "Visibilité minimale des 8 points nécessaires (épaules, coudes, poignets, hanches). En dessous, valid = 0."
+      holdlast:
+        quoi: "Quand valid = 0, garde les dernières features au lieu d'envoyer des zéros."
+      filteron:
+        quoi: "Active le filtre One Euro sur chaque axe des points 3D avant le calcul des features."
+      filterxy:
+        quoi: "Filtre les axes x et y (dans le plan de l'image), avec les réglages « x, y »."
+      mincutoff:
+        quoi: "One Euro pour x et y : coupure au repos (Hz). Plus bas = plus lisse au repos, plus de retard."
+      beta:
+        quoi: "One Euro pour x et y : réactivité dans les gestes rapides."
+      filterz:
+        quoi: "Filtre l'axe z (profondeur), avec ses propres réglages : la profondeur estimée par MediaPipe est beaucoup plus bruitée que x et y."
+      mincutoffz:
+        quoi: "One Euro pour z : coupure au repos (Hz). Par défaut plus bas que pour x, y (0,5 contre 1) parce que z tremble davantage."
+        regler: "Descendre encore si les features qui dépendent de la profondeur (bras devant / derrière) tremblent."
+      betaz:
+        quoi: "One Euro pour z : réactivité dans les gestes rapides."
+      oscaddress:
+        quoi: "Adresse OSC des 25 valeurs (24 features + valid)."
+        regler: "Verrouillée d'office dans l'interface."
+
+  body_still:
+    file: touchdesigner/12_body_still.py
+    slug: 12-body-still
+    intro: "Quantité de mouvement du corps et détection des arrêts, même brefs : sert à valider dans Max la posture reconnue au moment où l'on voit le petit arrêt."
+    params:
+      points:
+        quoi: "Index MediaPipe des points surveillés, séparés par des espaces (par défaut épaules, coudes, poignets, hanches)."
+        regler: "Ajouter les genoux et les chevilles (25 26 27 28) pour une pièce où les jambes comptent ; enlever les poignets pour ne regarder que le tronc."
+      minvis:
+        quoi: "Un point moins visible que ce seuil n'entre pas dans la mesure."
+      measure:
+        quoi: "Moyenne des vitesses des points (le corps entier compte) ou vitesse du point le plus rapide (un seul bras qui bouge suffit à « bouger »)."
+        regler: "« Point le plus rapide » pour qu'un geste d'un seul bras empêche l'arrêt ; « Moyenne » pour une quantité de mouvement globale."
+      window:
+        quoi: "Durée sur laquelle on mesure le déplacement (le mouvement = déplacement sur la fenêtre ÷ sa durée). La fenêtre évite que le petit tremblement de MediaPipe passe pour du mouvement."
+        regler: "Plus longue = mesure plus calme mais arrêts détectés plus tard ; plus courte = plus réactive mais plus sensible au bruit."
+      smooth:
+        quoi: "Lissage de la quantité de mouvement (constante de temps, en ms ; 0 = aucun). Indépendant de la cadence."
+      stillon:
+        quoi: "Seuil d'immobilité, en unités de corps par seconde (1 unité = diagonale moyenne du tronc) : sous ce seuil pendant « Durée de maintien », la personne est immobile."
+        regler: "Réglé par « Calibrer le repos ». Monter si les arrêts ne sont jamais détectés ; descendre si un mouvement lent compte comme un arrêt."
+      stilloff:
+        quoi: "Seuil de mouvement : au-dessus, l'arrêt est terminé. Plus haut que le seuil d'immobilité (hystérésis), pour que l'état ne clignote pas."
+        regler: "Réglé par la calibration à 1,8 × le seuil d'immobilité."
+      hold:
+        quoi: "Temps pendant lequel le mouvement doit rester sous le seuil avant de déclarer l'arrêt."
+        regler: "Court (100 ms) pour voir les petits arrêts entre deux postures ; plus long pour ne retenir que les poses tenues."
+      losstol:
+        quoi: "Si le corps n'est plus vu pendant plus longtemps, l'arrêt en cours se termine (message /body/still 0) et la mesure repart de zéro."
+      calibrate:
+        quoi: "Bouton : rester immobile 2 s ; les deux seuils sont réglés d'après le tremblement mesuré (seuil immobile = repos max × facteur ; seuil mouvement = seuil immobile × 1,8)."
+        regler: "À refaire si la caméra, l'éclairage ou la distance changent."
+      calfactor:
+        quoi: "Marge de la calibration : seuil immobile = tremblement maximal mesuré au repos × ce facteur."
+        regler: "Monter si, après calibration, des arrêts réels sont manqués ; descendre si des mouvements lents passent pour des arrêts."
+      oscsend:
+        quoi: "Envoie /body/still au début (state 1) et à la fin (state 0, avec la durée) de chaque arrêt."
+      addr:
+        quoi: "Adresse des arrêts (/body/still)."
+        regler: "Verrouillée d'office dans l'interface."
+      motionsend:
+        quoi: "Envoie /body/motion (quantité de mouvement et état) à chaque nouvelle donnée."
+      motionaddr:
+        quoi: "Adresse du mouvement continu (/body/motion)."
+        regler: "Verrouillée d'office dans l'interface."
+      sendmode:
+        quoi: "« Début et fin » : un message au début et un à la fin de chaque arrêt. « Continu » : state 1 est en plus répété pendant l'arrêt, tous les « Intervalle en continu »."
+      repeat:
+        quoi: "Intervalle entre deux répétitions de state 1 en mode continu."
+
+  head_ypr:
+    file: touchdesigner/05_head_pose.py
+    slug: 05-head-pose
+    intro: "Les trois rotations de la tête par rapport à une position calibrée : yaw (tourner, « non »), pitch (lever ou baisser, « oui »), roll (pencher vers l'épaule), chacune en valeur continue et en état −1 / 0 / 1."
+    params:
+      calibrate:
+        quoi: "Bouton : la position actuelle de la tête devient la position neutre (yaw, pitch et roll à 0)."
+        regler: "En début de session, tête droite et de face."
+      smooth:
+        quoi: "Lissage des trois rotations, à chaque image de TouchDesigner : 0 = aucun, 0,95 = très lisse et lent."
+        regler: "Monter si les états clignotent ou si le son tremble ; descendre si la tête paraît en retard. L'effet dépend de la cadence de TouchDesigner (60 images par seconde)."
+        confirmer: true
+      minvis:
+        quoi: "Visibilité minimale du nez, des yeux, et des oreilles ou coins des yeux : en dessous, ok = 0 et les valeurs ne bougent plus."
+      eyegain:
+        quoi: "Le yaw combine deux indices : l'asymétrie nez-oreilles et l'asymétrie nez-coins des yeux. Les yeux étant plus proches du nez, leur indice est plus petit : ce gain le ramène à l'échelle de celui des oreilles."
+        regler: "Monter si le yaw reste faible quand les oreilles sont cachées (cheveux, capuche) ; descendre si le yaw saute quand les oreilles réapparaissent."
+        confirmer: true
+      profilelimit:
+        quoi: "Au-delà de ce yaw (tête presque de profil), pitch et roll ne sont plus mis à jour : ils deviennent peu fiables de profil et gardent leur dernière valeur."
+        regler: "Repères : yaw ≈ ±0,3 à 0,5 vers 45°, ±0,7 à 0,9 de profil."
+      yawon:
+        quoi: "Yaw : seuil d'entrée de l'état (±1 quand |yaw| dépasse cette valeur)."
+        regler: "Avec « Yaw : retour », forme une hystérésis. 0,5 ≈ tête tournée d'un peu plus de 45°."
+      yawoff:
+        quoi: "Yaw : seuil de retour à 0. Doit rester sous le seuil d'entrée, sinon l'état clignote autour du seuil."
+      pitchon:
+        quoi: "Pitch : seuil d'entrée de l'état (tête levée = +1, baissée = −1). Le pitch mesure le déplacement du nez le long de l'axe yeux-bouche, en fraction de cette distance."
+      pitchoff:
+        quoi: "Pitch : seuil de retour à 0, sous le seuil d'entrée."
+      rollon:
+        quoi: "Roll : seuil d'entrée de l'état, en degrés d'inclinaison de la ligne des yeux."
+      rolloff:
+        quoi: "Roll : seuil de retour à 0, en degrés, sous le seuil d'entrée."
+      oscaddress:
+        quoi: "Adresse OSC des 8 valeurs (/head)."
+        regler: "Verrouillée d'office dans l'interface."
+
+  hands_status:
+    file: touchdesigner/07_hands_open.py
+    slug: 07-hands-open
+    intro: "Ouverture de chaque main (0 poing → 1 main ouverte), état fermé/ouvert avec hystérésis, distance entre les auriculaires."
+    provisoire: "Provisoire : ces réglages ne sont pas encore dans le panneau du script ; ils sont en tête du code (lus ci-dessous). Ils passeront dans le panneau, et donc dans l'interface Max, quand le script sera mis aux conventions des autres."
+    params:
+      source:
+        quoi: "Chemin du DAT hand_results."
+      min_score:
+        quoi: "Score minimal de la main (handedness), comme « Score min » des autres scripts."
+      swap:
+        quoi: "True pour échanger gauche et droite (comme « Inverser gauche/droite »)."
+      close_t:
+        quoi: "Seuil de fermeture (comme « Fermée sous » des scripts 10 et 11)."
+      open_t:
+        quoi: "Seuil d'ouverture (comme « Ouverte au-dessus de »)."
+      smooth:
+        quoi: "Lissage de l'ouverture à chaque cuisson : 0 = aucun, proche de 1 = très lisse."
+      fist_deg:
+        quoi: "Flexion moyenne considérée comme un poing complet (comme « Flexion du poing »)."
+
+  hands_feat:
+    file: touchdesigner/08_hands_points_feat.py
+    slug: 08-hands-points-feat
+    intro: "Les 21 points de chaque main en coordonnées image et 35 features de forme par main (pliures, écartements, pincements, orientation)."
+    params:
+      byside:
+        quoi: "Range les mains par côté : h1 = main gauche, h2 = main droite. Coupé, h1 et h2 suivent l'ordre brut de MediaPipe, qui change d'une image à l'autre."
+        regler: "Laisser actif. Verrouillé d'office dans l'interface."
+      mirrorx:
+        quoi: "Miroir de x des points envoyés dans /hands (x devient 1 − x). Les features de forme ne changent pas."
+      holdlast:
+        quoi: "Quand une main est perdue, garde sa dernière position et ses dernières features (valid = 0) au lieu d'envoyer des zéros."
+      oscsend:
+        quoi: "Envoie /hands : les points des deux mains (132 valeurs)."
+      oscaddress:
+        quoi: "Adresse des points (/hands)."
+        regler: "Verrouillée d'office dans l'interface."
+      featsend:
+        quoi: "Envoie /hands/feat : les features de forme des deux mains (70 valeurs)."
+        regler: "Pour un classifieur : forme seule = les 28 premières valeurs de chaque main ; avec orientation = les 34 ; valid n'est pas une feature."
+      feataddress:
+        quoi: "Adresse des features (/hands/feat)."
+        regler: "Verrouillée d'office dans l'interface."
+
+  baguette_stroke:
+    file: touchdesigner/09_baguette_stroke.py
+    slug: 09-baguette-stroke
+    intro: "Frappes de poignet mimées (mains nues ou prise hybride) : instant de frappe, intensité, type de coup, prise ; rejet des rotations de la main ; déclenchement à l'impact ou anticipé. Les valeurs par défaut sont les réglages retenus par les tests (frappes_test1 à 5)."
+    params:
+      palmsource:
+        quoi: "D'où vient la main : le modèle des mains (21 points, pouce et posture mesurables) ou les points de la pose (index, auriculaire, pouce approximatifs ; posture non mesurable, toujours acceptée)."
+        regler: "« Modèle des mains » par défaut ; « Points de la pose » en secours si le modèle des mains perd trop la main (flou, éclairage)."
+      minvis:
+        quoi: "Visibilité minimale du coude et du poignet (pose) : l'avant-bras sert de référence pour la cassure du poignet et la rotation."
+      losstol:
+        quoi: "Une perte de suivi plus courte ne coupe pas la frappe : la vitesse est alors la moyenne sur le trou. Au-delà, la détection repart de zéro."
+        tests: "La main est souvent perdue au point le plus rapide (flou). 300 ms retenus. Améliorer l'éclairage et la vitesse d'obturation aide plus que ce réglage."
+      filteron:
+        quoi: "Filtre One Euro sur l'angle suivi (avant le calcul de la vitesse angulaire)."
+      mincutoff:
+        quoi: "One Euro : coupure au repos (Hz). Plus haut ici que dans les autres scripts (2 Hz) pour ne pas émousser l'impact."
+      beta:
+        quoi: "One Euro : réactivité dans les gestes rapides. Faible (0,02) parce que l'angle varie de plusieurs centaines de degrés par seconde dans une frappe."
+        confirmer: true
+      signal:
+        quoi: "L'angle dont on suit la vitesse : inclinaison du pouce (base → bout), inclinaison de la paume (poignet → base du majeur), ou cassure du poignet (paume par rapport à l'avant-bras)."
+        regler: "Le pouce est le plus fiable dans la posture de jeu (doigts repliés, pouce tendu posé dessus)."
+        tests: "Inclinaison du pouce retenue (frappes_test1 à 5)."
+      trigmode:
+        quoi: "« À l'impact » : la frappe part quand la descente s'arrête. « Anticipé » : elle part dès que vitesse et amplitude minimales sont atteintes, pendant la descente."
+        regler: "Anticipé gagne 50 à 200 ms, au prix d'une intensité sous-estimée (le pic de vitesse n'est pas encore atteint)."
+        tests: "Gain mesuré de 50 à 200 ms."
+      downvel:
+        quoi: "Vitesse de descente (°/s) à partir de laquelle on considère qu'une frappe commence ; le point haut est mémorisé à ce moment."
+        regler: "Monter si de petits mouvements ouvrent des descentes inutiles ; descendre si les frappes lentes ne sont pas suivies dès leur début (l'amplitude est alors sous-estimée)."
+        tests: "30 °/s retenus."
+      stopvel:
+        quoi: "Vitesse d'arrêt fixe (°/s) : la descente est finie (impact) quand la vitesse retombe sous le plus grand de ce seuil et de l'arrêt relatif."
+      stopratio:
+        quoi: "Arrêt relatif : l'impact est déclaré quand la vitesse retombe sous cette fraction du pic de la descente. S'adapte à la force de la frappe."
+        regler: "Plus bas = impact déclaré plus tard (plus près de l'arrêt complet) ; plus haut = plus tôt."
+        tests: "0,25 retenu."
+      minpeak:
+        quoi: "Vitesse de pic minimale (°/s) pour qu'une descente compte comme frappe."
+        regler: "Monter si des gestes de placement déclenchent ; descendre si les frappes douces sont manquées."
+        tests: "100 °/s retenus."
+      minamp:
+        quoi: "Amplitude minimale de la descente (°, du point haut à l'impact)."
+        regler: "Monter contre les petits rebonds et tremblements ; descendre pour des frappes très courtes (tap)."
+        tests: "12° retenus."
+      mininterval:
+        quoi: "Temps minimal entre deux frappes du même côté : évite qu'un rebond compte comme une seconde frappe."
+        regler: "Limite le tempo le plus rapide jouable : 120 ms ≈ 8 frappes par seconde par main."
+        tests: "120 ms retenus."
+      velmax:
+        quoi: "Vitesse (°/s) qui donne l'intensité 1 (vel_norm, 2e valeur de /stroke) ; les frappes plus rapides restent à 1."
+        regler: "À ajuster au jeu : la frappe la plus forte voulue doit approcher 1."
+        tests: "Intensité de 1 à 800 °/s retenue."
+      highamp:
+        quoi: "Amplitude (°) qui sépare un mouvement « haut » d'un mouvement « bas », pour le type de coup : amplitude avant l'impact et remontée après comparées à ce seuil (full = haut / haut, down = haut / bas, tap = bas / bas, up = bas / haut)."
+      posttime:
+        quoi: "Temps d'observation de la remontée après l'impact, avant d'envoyer /stroke/type (ou plus tôt si une nouvelle descente commence)."
+        regler: "Plus long = type plus sûr mais connu plus tard."
+      rotreject:
+        quoi: "Refuse les « frappes » qui sont en fait des rotations de la main (le pouce bascule sans que la paume descende, ou la paume se redresse)."
+      cohmin:
+        quoi: "Cohérence paume / pouce minimale : descente de la paume ÷ descente du pouce pendant la frappe. Une vraie frappe fait descendre les deux ensemble ; une rotation fait basculer le pouce seul."
+        tests: "≥ 0,3 retenu."
+      tiltmax:
+        quoi: "Redressement maximal de la paume pendant la descente (°). Au-delà, c'est une rotation de la main, pas une frappe."
+        tests: "≤ 20° retenus."
+      rollmax:
+        quoi: "Rotation maximale autour de l'avant-bras pendant la descente (°). 180 = critère ignoré."
+        tests: "Pas discriminant : la rotation de l'avant-bras varie aussi dans les vraies frappes (test 5). Laisser à 180."
+      posturegate:
+        quoi: "N'accepte les frappes qu'en posture de jeu (doigts repliés), maintenue au moins « Maintien de la posture ». La détection suit toujours le geste ; la posture décide seulement d'accepter la frappe."
+      curlmin:
+        quoi: "Pliure moyenne minimale des quatre doigts (°, mesurée à l'articulation du milieu) pour être en posture de jeu."
+      thumbmax:
+        quoi: "Pliure maximale du pouce (°) pour être en posture de jeu. 270 = critère ignoré."
+        tests: "Le pouce se mesure mal pour la posture (pliure, distance) : critère ignoré, posture = pliure des doigts seulement."
+      posturehold:
+        quoi: "La posture reste valable ce temps après la dernière mesure correcte : un doigt qui se déplie un instant pendant la frappe ne la bloque pas."
+        tests: "300 ms retenus."
+      gripam:
+        quoi: "Prise (5e valeur de /stroke) d'après l'inclinaison de la paume : sous ce seuil, prise allemande (0, paume vers le bas) ; à partir de ce seuil, prise américaine (1)."
+        confirmer: true
+      gripfr:
+        quoi: "À partir de ce seuil d'inclinaison de la paume, prise française (2, pouce vers le haut)."
+        confirmer: true
+      oscsend:
+        quoi: "Envoie /stroke, /stroke/type et /percu."
+      addrstroke:
+        quoi: "Adresse de la frappe : side vel_norm vel_deg pre_amp grip."
+        regler: "Verrouillée d'office dans l'interface."
+      addrtype:
+        quoi: "Adresse du type de coup, environ 120 ms après la frappe : side type pre_amp post_amp."
+        regler: "Verrouillée d'office dans l'interface."
+      addrcont:
+        quoi: "Adresse des 18 valeurs continues (angles, prise, posture, vitesse, valid pour chaque main)."
+        regler: "Verrouillée d'office dans l'interface."
+
+  draw_stroke:
+    file: touchdesigner/10_draw_stroke.py
+    slug: 10-draw-stroke
+    intro: "Tracés pour la reconnaissance des figures (dans TouchDesigner par 14_unistroke, ou dans Max par unistroke.js) : un geste de la main commence le tracé, un autre le termine. Trois gestes au choix : poing fermé, main ouverte ou index tendu. Si la main est perdue pendant le tracé, le poignet de la pose prend le relais."
+    params:
+      drawmode:
+        quoi: "Le geste qui dessine. Poing fermé : la main se ferme = début, se rouvre = fin. Main ouverte : la main s'ouvre = début, se ferme = fin. Index tendu : index presque droit et les trois autres doigts repliés (pouce libre) = début, index replié ou main ouverte = fin ; le point suivi est alors le bout de l'index (sinon le centre de la paume)."
+        regler: "L'index tendu est souvent mieux suivi que le poing (MediaPipe voit mieux une main dont un doigt dépasse). Ne pas changer de geste au milieu d'une pièce : les modèles enregistrés ne dépendent pas du geste, mais le point suivi change (paume ou bout de l'index)."
+      openrel:
+        quoi: "Fin du tracé aussi quand l'ouverture change de cette quantité par rapport à sa valeur au début (en poing fermé : la main se rouvre d'autant ; en main ouverte : elle se referme d'autant), même sans franchir le seuil. 0 = seulement le seuil."
+        regler: "Utile quand la main ne s'ouvre jamais assez pour franchir « Ouverte au-dessus de ». Baisser si les tracés se terminent trop tard ; monter si un relâchement de la main pendant le tracé le coupe."
+      indexmax:
+        quoi: "Index tendu : pliure maximale de l'index (somme des angles de ses articulations, en degrés) pour qu'il compte comme tendu."
+        regler: "Monter si l'index tendu n'est pas reconnu (canal ibend de la sortie CHOP : pliure mesurée) ; baisser si un index à demi plié commence des tracés."
+      othersmin:
+        quoi: "Index tendu : pliure minimale des trois autres doigts (celui qui est le moins plié compte, en degrés) pour qu'ils comptent comme repliés."
+        regler: "Baisser si le geste n'est pas reconnu parce qu'un doigt se replie mal (canal obend : pliure mesurée) ; monter si une main ouverte avec l'index en avant commence des tracés."
+      maxdur:
+        quoi: "Durée maximale d'un tracé : au-delà, il est annulé (/draw/cancel, raison « long »). 0 = aucune limite."
+        regler: "Évite qu'un tracé oublié (la main reste fermée) dure indéfiniment."
+      verbose:
+        quoi: "Imprime dans le Textport chaque tracé accepté ou annulé, avec la raison (perte, court, petit, long)."
+        regler: "Utile pour régler ; couper en concert."
+      posefallback:
+        quoi: "Quand la main est perdue pendant un tracé, le poignet de la pose (décalé pour rester sur la paume) prend le relais jusqu'au retour de la main."
+        regler: "Laisser actif : la main se perd souvent dans les gestes rapides. Sans relais, une perte plus longue que la tolérance annule le tracé."
+      relaymax:
+        quoi: "Durée maximale du relais par le poignet de la pose : si la main ne revient pas dans ce temps, le tracé est annulé (raison « perte »). Un vrai geste se termine main ouverte et visible."
+      posevis:
+        quoi: "Visibilité minimale du poignet de la pose pour servir de relais et de verrou."
+      locklabel:
+        quoi: "Pendant un tracé, n'accepte que la main dont le poignet reste proche du poignet de la pose choisi au début. Corrige les erreurs d'étiquette de MediaPipe (la main gauche prise pour la droite pendant un instant)."
+        regler: "Laisser actif, surtout avec « Les deux » mains."
+      maxjump:
+        quoi: "Saut maximal du point suivi d'une image à l'autre (en largeur d'image) : un saut plus grand est ignoré (le relais prend la suite) ; après trois sauts de suite, la nouvelle position est admise. 0 = aucun contrôle."
+        regler: "Baisser si des pointes parasites apparaissent dans les tracés ; monter si des gestes très rapides sont hachés."
+      hand:
+        quoi: "Main qui dessine : droite, gauche, ou les deux (chacune son tracé, côté 0 = gauche, 1 = droite)."
+      frame:
+        quoi: "Repère des coordonnées du tracé : l'image (x de 0 à 1) ou le corps (centre et échelle du tronc ; le tracé ne dépend plus de la place de la personne dans l'image ni de sa distance)."
+        regler: "« Corps » par défaut. Ne pas changer une fois des modèles enregistrés."
+      mirrorx:
+        quoi: "Miroir de x du tracé."
+        regler: "Ne plus le changer une fois des modèles enregistrés : le sens du tracé compte pour la reconnaissance. Verrouillé d'office."
+      smooth:
+        quoi: "Lissage du point suivi, à chaque nouvelle donnée : 0 = aucun, 0,9 = très lisse."
+        regler: "Monter si le tracé est dentelé ; descendre si les angles des figures s'arrondissent trop."
+      closet:
+        quoi: "Seuil de fermeture : sous cette ouverture (et après la confirmation), le tracé commence."
+      opent:
+        quoi: "Seuil d'ouverture : au-dessus (et après la confirmation), le tracé se termine et part vers Max."
+      confirm:
+        quoi: "L'ouverture ou la fermeture doit durer ce temps avant d'être prise en compte : évite qu'un clignement de la détection coupe le tracé."
+        regler: "Ajoute ce retard au début et à la fin du tracé."
+      trimstart:
+        quoi: "Coupe le début du tracé (le temps de fermer la main, le point bouge sans dessiner)."
+      trimend:
+        quoi: "Coupe la fin du tracé (le temps d'ouvrir la main)."
+        regler: "Monter si les tracés finissent par un crochet."
+      mindur:
+        quoi: "Un tracé plus court est annulé (/draw/cancel)."
+      minlen:
+        quoi: "Longueur minimale du tracé, en unités du corps (diagonale du tronc), ou en cinquièmes de largeur d'image en repère « Image ». Un tracé plus court est annulé."
+      losstol:
+        quoi: "Si la main est perdue plus longtemps pendant un tracé, le tracé est annulé (/draw/cancel)."
+      oscsend:
+        quoi: "Envoie les messages /draw/... (début, points, tracé, annulation)."
+      sendlive:
+        quoi: "Envoie aussi chaque point en direct (/draw/point), pour l'affichage pendant le geste. Le tracé nettoyé (/draw/stroke) part de toute façon à la fin."
+      addr:
+        quoi: "Préfixe des adresses : /draw/start, /draw/point, /draw/stroke, /draw/cancel."
+        regler: "Verrouillé d'office dans l'interface."
+
+  vimu:
+    file: touchdesigner/11_virtual_imu.py
+    slug: 11-virtual-imu
+    intro: "Quatre capteurs virtuels (paume et index, deux mains), comme des centrales inertielles : vitesse, accélération, gyroscope, enveloppe et indice de rotation, déclenchement ; au format R-IoT (BITalino) et en valeurs directes. Le [vimu-sampler](../../../patch/vimu-sampler/index.html) les utilise pour jouer des sons."
+    params:
+      minvis:
+        quoi: "Visibilité minimale du poignet (pose), qui donne la position du capteur."
+      losstol:
+        quoi: "Au-delà de cette perte, la fenêtre de calcul est vidée et le gyroscope repart (pas de saut de rotation au retour de la main)."
+      fitwindow:
+        quoi: "Fenêtre sur laquelle une parabole est ajustée aux positions pour obtenir vitesse et accélération."
+        regler: "Plus longue = valeurs plus calmes mais en retard ; plus courte = plus réactives mais plus bruitées (l'accélération surtout)."
+      veldead:
+        quoi: "Sous cette vitesse (m/s), la vitesse est mise à 0 : enlève le tremblement au repos."
+        regler: "À vérifier avec de vraies données (bruit au repos)."
+        confirmer: true
+      accdead:
+        quoi: "Sous cette accélération (m/s²), l'accélération est mise à 0."
+        confirmer: true
+      gyrosmooth:
+        quoi: "Lissage du gyroscope à chaque nouvelle donnée : 0 = aucun, 0,95 = très lisse."
+      gyrodead:
+        quoi: "Rotation (°/s) retranchée avant l'enveloppe et l'indice : le tremblement de rotation au repos ne compte pas."
+      fastvel:
+        quoi: "Au-delà de cette vitesse (m/s), le geste est « rapide » : MediaPipe y estime mal l'orientation de la main, la rotation est atténuée."
+      fastgain:
+        quoi: "Part de la rotation gardée dans les gestes rapides (0 = supprimée, 1 = intacte)."
+        regler: "Descendre si des rotations fantômes apparaissent dans les gestes rapides."
+      rotmax:
+        quoi: "Vitesse de rotation (°/s) qui donne une enveloppe de rotation de 1."
+      envattack:
+        quoi: "Temps de montée de l'enveloppe de rotation et de l'indice de rotation."
+      envrelease:
+        quoi: "Temps de descente de l'enveloppe et de l'indice : le son se prolonge après la fin de la rotation."
+      radius:
+        quoi: "Rayon de la main (m) pour l'indice de rotation : convertit la rotation en vitesse linéaire, comparée à la vitesse de translation (indice 0 = translation, 1 = rotation)."
+        regler: "Monter pour que l'indice penche plus vite vers la rotation."
+      closet:
+        quoi: "Seuil de fermeture de la main (bouton 1 du format R-IoT = main fermée ; conditionne aussi le déclenchement)."
+      opent:
+        quoi: "Seuil d'ouverture de la main."
+      triggate:
+        quoi: "État de la main pour lequel le déclenchement (/vimu/hit) est permis : fermée, ouverte, ou toujours."
+      trigsensor:
+        quoi: "Capteur qui déclenche : la paume ou le bout de l'index."
+      trigvel:
+        quoi: "Vitesse minimale du geste (m/s) pour armer un déclenchement."
+      trigstop:
+        quoi: "Le déclenchement part quand la vitesse retombe sous cette fraction du pic : un geste rapide suivi d'un arrêt brusque."
+      triggap:
+        quoi: "Temps minimal entre deux déclenchements d'un même capteur."
+      sendriot:
+        quoi: "Envoie chaque capteur au format R-IoT (BITalino, 22 valeurs : accéléromètre, gyroscope, magnétomètre fictif, boutons, analogiques, quaternion, angles), à l'adresse /<ID>/raw."
+      ids:
+        quoi: "Les quatre ID R-IoT, dans l'ordre l_paume l_index r_paume r_index ; chaque capteur envoie à /<ID>/raw."
+        regler: "Verrouillés d'office dans l'interface."
+      senddirect:
+        quoi: "Envoie les valeurs directes de chaque capteur (/vimu/<capteur>) et les déclenchements (/vimu/hit)."
+      prefix:
+        quoi: "Préfixe des valeurs directes (/vimu)."
+        regler: "Verrouillé d'office dans l'interface."
+
+  frappesv1_d:
+    slug: frappes-bras-v1
+    intro: "Frappes du bras, version 1 (main droite, /hit1). Le code n'est pas encore dans le dépôt et n'a pas de paramètres : il sera repris en 13_arm_strike."
+  frappesv1_g:
+    slug: frappes-bras-v1
+    intro: "Frappes du bras, version 1 (main gauche, /hit7). Le code n'est pas encore dans le dépôt et n'a pas de paramètres : il sera repris en 13_arm_strike."
+
+  mediapipe:
+    kind: extra
+    op: MediaPipe
+    intro: "Six paramètres natifs du composant MediaPipe, exposés par la table bridge_extra du pont : les seuils de confiance des modèles des mains et de la pose. Ils décident de ce que MediaPipe accepte de voir, avant tout script."
+    table:
+      - {name: hdetectconf, page: Hands, label: Min Detection Confidence, default: 0.5, range: "0 – 1"}
+      - {name: hpresconf, page: Hands, label: Min Presence Confidence, default: 0.5, range: "0 – 1"}
+      - {name: htrackconf, page: Hands, label: Min Tracking Confidence, default: 0.5, range: "0 – 1"}
+      - {name: pdetectconf, page: Pose, label: Min Detection Confidence, default: 0.5, range: "0 – 1"}
+      - {name: ppresconf, page: Pose, label: Min Presence Confidence, default: 0.5, range: "0 – 1"}
+      - {name: ptrackconf, page: Pose, label: Min Tracking Confidence, default: 0.5, range: "0 – 1"}
+    params:
+      hdetectconf:
+        quoi: "Mains : confiance minimale pour détecter une nouvelle main dans l'image (la recherche complète, quand aucune main n'est suivie)."
+        regler: "Plus bas = les mains sont trouvées plus vite et dans de moins bonnes conditions, mais des mains fantômes apparaissent."
+        ref: "0,3 à 0,5"
+        tests: "À 0,1, des mains fantômes apparaissent : remonter entre 0,3 et 0,5."
+      hpresconf:
+        quoi: "Mains : confiance minimale que la main est encore là ; en dessous, MediaPipe la considère comme perdue et relance une détection."
+        ref: "0,3 à 0,5"
+      htrackconf:
+        quoi: "Mains : confiance minimale du suivi d'une image à l'autre ; en dessous, le suivi est abandonné au profit d'une nouvelle détection."
+        regler: "Plus haut = suivi plus sûr mais plus souvent interrompu dans les gestes rapides."
+        ref: "0,3 à 0,5"
+      pdetectconf:
+        quoi: "Pose : confiance minimale pour détecter une personne."
+      ppresconf:
+        quoi: "Pose : confiance minimale que la personne est encore là."
+      ptrackconf:
+        quoi: "Pose : confiance minimale du suivi d'une image à l'autre."
+
+  pont:
+    file: touchdesigner/00_bridge.py
+    kind: td
+    intro: "Les réglages du pont lui-même, dans son panneau de paramètres dans TouchDesigner. Ils ne sont pas exposés à Max."
+    params:
+      mode:
+        quoi: "Perform : silencieux, chaque erreur ne s'imprime qu'une fois. Journal : tout ce qui passe s'imprime dans le Textport. Simulation : tout s'imprime, rien n'est appliqué aux scripts."
+        regler: "Simulation au premier lancement (valeur par défaut) pour vérifier sans risque, puis Perform pour jouer. Journal pour chercher une panne."
+      simsend:
+        quoi: "En simulation, envoie quand même le schéma et les valeurs vers Max : l'interface se remplit, mais les réglages venus de Max ne sont pas appliqués."
+      root:
+        quoi: "Le COMP où le pont cherche les scripts."
+      depth:
+        quoi: "Profondeur de la recherche des scripts dans ce COMP (1 = seulement ses enfants directs). Les opérateurs du COMP archives sont toujours ignorés."
+      aliastable:
+        quoi: "La table des alias (bridge_alias) : opérateur | alias | statut. Seuls les scripts qui ont un alias sont exposés ; les autres sont « à décider »."
+      extratable:
+        quoi: "La table des paramètres natifs (bridge_extra) : opérateur | paramètres (motifs acceptés, par exemple H*conf) | alias."
+      createops:
+        quoi: "Bouton : crée les tables et les OSC DAT qui manquent (le pont le fait aussi tout seul au démarrage)."
+      publish:
+        quoi: "Bouton : envoie le schéma complet à Max (comme le bouton RELIRE de l'interface)."
+      status:
+        quoi: "Bouton : imprime l'état dans le Textport : ports, connexion avec Max, messages reçus et envoyés, erreurs, scripts exposés, scripts « à décider » ou introuvables."
+      jsonpath:
+        quoi: "Fichier où écrire le schéma en JSON ; vide = bridge_schema.json dans le dossier du projet TouchDesigner."
+      writejson:
+        quoi: "Bouton : écrit le schéma (scripts, paramètres, pages, plages, valeurs actuelles) dans le fichier JSON. C'est là qu'on lit les valeurs actuelles de tous les scripts."
+      inspect:
+        quoi: "Nom d'un opérateur dont on veut connaître les paramètres (pour remplir bridge_extra)."
+      inspectgo:
+        quoi: "Bouton : imprime les paramètres de cet opérateur (nom, style, page, libellé, valeur)."
+      version:
+        quoi: "Version du pont (lecture seule)."
+      oscin:
+        quoi: "L'OSC In DAT qui reçoit les messages de Max (bridge_oscin)."
+      oscout:
+        quoi: "L'OSC Out DAT qui envoie vers Max (bridge_oscout)."
+      inport:
+        quoi: "Port de réception, Max → TouchDesigner (10305), recopié dans l'OSC In DAT."
+      outport:
+        quoi: "Port d'envoi, TouchDesigner → Max (10306), recopié dans l'OSC Out DAT."
+      outhost:
+        quoi: "Adresse de la machine où tourne Max (127.0.0.1 = la même machine)."
+      pinginterval:
+        quoi: "Intervalle entre deux /td/ping. Le ping porte l'empreinte du schéma : l'interface redemande le schéma quand elle change."
+      pollinterval:
+        quoi: "Intervalle de surveillance des valeurs : ce qui change dans TouchDesigner (à la souris, par un autre script) est renvoyé à Max à ce rythme."
+      timeout:
+        quoi: "Sans message de Max pendant ce temps, le pont considère Max comme absent (canal connected = 0)."
+
+  unistroke:
+    file: touchdesigner/14_unistroke.py
+    slug: 14-unistroke
+    kind: panneau
+    intro: "Reconnaissance des figures tracées par 10_draw_stroke, dans TouchDesigner (même calcul que unistroke.js dans Max) : modèles par pièce, apprentissage avec file d'attente, gestes actifs, lexique, export pour FluCoMa."
+    provisoire: "Ce script n'a pas encore d'alias dans la table bridge_alias du pont : ses réglages se font dans son panneau, dans TouchDesigner. Pour les régler depuis l'interface Max, ajouter l'alias unistroke dans bridge_alias (les noms ci-dessous deviendront /unistroke/<nom>)."
+    params:
+      drawop:
+        quoi: "Le Script CHOP de 10_draw_stroke dont les tracés sont reconnus (lus dans sa mémoire)."
+      side:
+        quoi: "Tracés reconnus : des deux mains, ou d'une seule."
+        regler: "Pour jouer des deux mains, choisir « Les deux » ici et dans draw_stroke."
+      piece:
+        quoi: "Nom de la pièce : ses modèles sont dans <dossier>/<pièce>.json, enregistrés à chaque changement."
+      folder:
+        quoi: "Dossier des pièces (relatif au projet TouchDesigner, ou chemin complet). Le lexique est dans son sous-dossier lexique/."
+      active:
+        quoi: "Gestes reconnus, noms séparés par des espaces (vide ou * = tous). Les autres modèles restent dans la pièce mais ne sont pas proposés."
+        regler: "Sert à changer de vocabulaire en cours de pièce (par exemple, après « un », Max active « deux trois »)."
+      known:
+        quoi: "Liste des gestes de la pièce chargée (lecture seule)."
+      lexicon:
+        quoi: "Liste des gestes disponibles dans le lexique (lecture seule)."
+      reload:
+        quoi: "Bouton : relit le fichier de la pièce."
+      save:
+        quoi: "Bouton : enregistre la pièce (déjà fait à chaque changement)."
+      saveas:
+        quoi: "Nom d'une nouvelle pièce pour « Enregistrer sous »."
+      saveasreplace:
+        quoi: "Autorise « Enregistrer sous » à remplacer une pièce qui existe déjà."
+      saveasgo:
+        quoi: "Bouton : enregistre les modèles sous le nouveau nom de pièce."
+      printmodels:
+        quoi: "Bouton : imprime les modèles (gestes et nombre d'exemples) dans le Textport."
+      name:
+        quoi: "Nom du geste sous lequel les tracés sont appris (sans espace)."
+      learnmode:
+        quoi: "Non : reconnaissance seule. À valider : chaque tracé accepté entre dans une file d'attente, puis Accepter l'apprend sous le nom en cours ou Refuser le jette. Tout apprendre : chaque tracé est appris sans validation."
+        regler: "« À valider » pour enregistrer pendant que la vidéo continue, sans rien écraser ; revenir à « Non » pour jouer."
+      queuecount:
+        quoi: "Nombre de tracés en attente dans la file (lecture seule)."
+      accept:
+        quoi: "Bouton : apprend le plus ancien tracé en attente, sous le nom en cours."
+      refuse:
+        quoi: "Bouton : jette le plus ancien tracé en attente."
+      acceptall:
+        quoi: "Bouton : apprend tous les tracés en attente."
+      clearqueue:
+        quoi: "Bouton : vide la file d'attente."
+      learn:
+        quoi: "Bouton : apprend le dernier tracé, sous le nom en cours."
+      undo:
+        quoi: "Bouton : retire le dernier modèle appris."
+      forget:
+        quoi: "Bouton : retire de la pièce le geste du nom en cours, avec tous ses exemples."
+      newname:
+        quoi: "Nouveau nom pour « Renommer »."
+      rename:
+        quoi: "Bouton : renomme le geste du nom en cours ; si le nouveau nom existe, les deux gestes sont réunis."
+      allowclear:
+        quoi: "Sécurité : « Tout effacer » ne fait rien tant que cette case n'est pas cochée."
+      clear:
+        quoi: "Bouton : efface tous les modèles de la pièce (si « Autoriser » est coché)."
+      queuemax:
+        quoi: "Nombre maximal de tracés gardés dans la file d'attente ; au-delà, les plus anciens sont jetés."
+      exportname:
+        quoi: "Nom sous lequel le geste en cours est exporté dans le lexique (vide = même nom)."
+      exportreplace:
+        quoi: "Autorise l'export à remplacer un geste du même nom dans le lexique."
+      exportlex:
+        quoi: "Bouton : exporte le geste en cours vers le lexique (lexique/<geste>.json)."
+      addnames:
+        quoi: "Gestes du lexique à ajouter à la pièce, noms séparés par des espaces."
+      addlex:
+        quoi: "Bouton : ajoute ces gestes du lexique à la pièce."
+      importfile:
+        quoi: "Fichier à importer : nom d'une pièce du dossier, d'un geste du lexique, ou chemin complet (y compris un fichier écrit par unistroke.js dans Max)."
+      importmode:
+        quoi: "Fusionner avec les modèles actuels, ou les remplacer."
+      import:
+        quoi: "Bouton : importe le fichier."
+      npoints:
+        quoi: "Nombre de points auxquels chaque tracé est rééchantillonné avant la comparaison."
+        regler: "32 suffit ; 48 à 64 pour des figures complexes. Plus n'apporte rien à 25 images par seconde. Les points bruts sont gardés : on peut le changer après coup."
+      rotate:
+        quoi: "Insensible à la rotation : une figure tournée (jusqu'à ±45°) est reconnue comme la même."
+        regler: "Couper si deux gestes ne diffèrent que par leur orientation (par exemple une ligne vers le haut et vers la droite)."
+      reject:
+        quoi: "Score minimal : sous ce score, le résultat est « unknown ». Le score n'est pas une probabilité : un bon tracé donne 0,90 à 0,95."
+        tests: "≈ 0,88 retenu."
+      minmargin:
+        quoi: "Écart minimal entre le premier et le deuxième geste : en dessous, le résultat est « ambiguous »."
+        tests: "≈ 0,05 retenu."
+      strictframe:
+        quoi: "Ignore les modèles enregistrés avec un autre repère (image ou corps) ou un autre miroir que les réglages actuels de draw_stroke : ils ne se comparent pas."
+      augment:
+        quoi: "Export FluCoMa : nombre de variantes fabriquées par modèle (rotation, étirement, bruit, rognage), pour entraîner un classifieur avec plus d'exemples."
+      augangle:
+        quoi: "Export FluCoMa : rotation maximale des variantes (°)."
+      augscale:
+        quoi: "Export FluCoMa : étirement maximal des variantes (fraction)."
+      augnoise:
+        quoi: "Export FluCoMa : bruit ajouté aux points des variantes."
+      augtrim:
+        quoi: "Export FluCoMa : part du début et de la fin rognée au hasard dans les variantes."
+      exportds:
+        quoi: "Bouton : écrit un dataset et ses étiquettes au format de fluid.dataset~ et fluid.labelset~."
+      oscsend:
+        quoi: "Envoie les résultats vers Max (/unistroke/result, /top, /learned, /models, /queue, /known, /active, /lexicon)."
+      sendstroke:
+        quoi: "Envoie aussi le tracé avec le résultat (/unistroke/stroke : côté, nom, score, points dans le repère du tracé)."
+      sendvector:
+        quoi: "Envoie le vecteur normalisé du tracé (/unistroke/vector), pour un classifieur FluCoMa."
+      addr:
+        quoi: "Préfixe des adresses OSC (/unistroke)."
+      printnames:
+        quoi: "Bouton : imprime les formats OSC dans le Textport."
+      holdtime:
+        quoi: "Durée pendant laquelle le dernier tracé reste affiché dans la vue (vue_unistroke)."
+
+  points_out:
+    file: touchdesigner/15_points_out.py
+    slug: 15-points-out
+    kind: panneau
+    intro: "Tous les points du squelette (33) et des deux mains (21 + 21) dans un format fixe, à chaque nouvelle donnée de MediaPipe : pour envoyer le corps entier à un autre logiciel (vidéo, autre TouchDesigner…)."
+    provisoire: "Ce script n'a pas encore d'alias dans la table bridge_alias du pont : ses réglages se font dans son panneau, dans TouchDesigner. Pour les régler depuis l'interface Max, ajouter un alias (par exemple points_out) dans bridge_alias."
+    params:
+      minscore:
+        quoi: "Score minimal d'une main (handedness) ; en dessous, la main est envoyée comme absente (valid = 0, des zéros)."
+      space:
+        quoi: "Repère des coordonnées. Image corrigée : x de 0 à 1, y vers le haut de 0 à 0,5625, z relatif de MediaPipe. Corps : origine au centre du tronc, unité = taille du tronc. Monde 3D : en mètres, centré sur les hanches ; chaque main est placée au poignet de la pose."
+        regler: "Image pour superposer à la vidéo ; Corps pour des valeurs indépendantes de la place dans l'image ; Monde pour de la 3D."
+      mirrorx:
+        quoi: "Miroir de x, dans les trois repères."
+      smooth:
+        quoi: "Lissage One Euro de chaque coordonnée, selon le temps réel entre deux données. Coupé par défaut : les points partent bruts."
+      mincutoff:
+        quoi: "One Euro : coupure au repos (Hz). Plus bas = plus lisse à l'arrêt, plus de retard sur les mouvements lents."
+      beta:
+        quoi: "One Euro : réactivité aux gestes rapides."
+      dcutoff:
+        quoi: "One Euro : coupure du filtre de la vitesse (Hz), qui décide quand le lissage se relâche. 1 Hz convient presque toujours."
+      oscsend:
+        quoi: "Envoie les points en OSC."
+      format:
+        quoi: "Séparé : /points/pose, /points/hand/l, /points/hand/r. Unique : /points/all, tout à la suite (228 valeurs, ou 263 avec visibilités et scores)."
+      sendvis:
+        quoi: "Ajoute à la fin la visibilité des 33 points de la pose et le score de chaque main."
+      addr:
+        quoi: "Préfixe des adresses OSC (/points)."
+      printnames:
+        quoi: "Bouton : imprime les formats OSC et l'ordre des points dans le Textport."

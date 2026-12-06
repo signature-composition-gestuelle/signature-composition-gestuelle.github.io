@@ -1,0 +1,243 @@
+{
+    "presets": {
+        "test preset one": {
+            "scope": "all",
+            "script": "",
+            "page": "",
+            "hash": "97ba7e48",
+            "date": "2026-12-01 17:22",
+            "values": {
+                "baguette_stroke": {
+                    "palmsource": "hands",
+                    "minscore": 0.5,
+                    "swapsides": 0,
+                    "minvis": 0.5,
+                    "losstol": 300,
+                    "filteron": 1,
+                    "mincutoff": 2,
+                    "beta": 0.019999999552965164,
+                    "signal": "thumb",
+                    "trigmode": "anticip",
+                    "downvel": 30,
+                    "stopvel": 15,
+                    "stopratio": 0.25,
+                    "minpeak": 100,
+                    "minamp": 12,
+                    "mininterval": 120,
+                    "velmax": 800,
+                    "highamp": 25,
+                    "posttime": 120,
+                    "rotreject": 1,
+                    "cohmin": 0.30000001192092896,
+                    "tiltmax": 20,
+                    "rollmax": 180,
+                    "posturegate": 1,
+                    "curlmin": 60,
+                    "thumbmax": 270,
+                    "posturehold": 300,
+                    "gripam": 30,
+                    "gripfr": 60,
+                    "oscsend": 1
+                },
+                "body_still": {
+                    "points": "11 12 13 14 15 16 23 24",
+                    "minvis": 0.5,
+                    "measure": "mean",
+                    "window": 150,
+                    "smooth": 40,
+                    "stillon": 0.07999999821186066,
+                    "stilloff": 0.15000000596046448,
+                    "hold": 100,
+                    "losstol": 300,
+                    "calfactor": 1.5,
+                    "oscsend": 1,
+                    "motionsend": 1,
+                    "sendmode": "changes",
+                    "repeat": 200
+                },
+                "draw_stroke": {
+                    "hand": "r",
+                    "minscore": 0.5,
+                    "swapsides": 0,
+                    "frame": "body",
+                    "mirrorx": 1,
+                    "smooth": 0.30000001192092896,
+                    "closet": 0.3499999940395355,
+                    "opent": 0.550000011920929,
+                    "fistdeg": 220,
+                    "confirm": 80,
+                    "trimstart": 80,
+                    "trimend": 150,
+                    "mindur": 300,
+                    "minlen": 0.30000001192092896,
+                    "losstol": 300,
+                    "oscsend": 1,
+                    "sendlive": 1
+                },
+                "vimu": {
+                    "minscore": 0.5,
+                    "swapsides": 0,
+                    "minvis": 0.5,
+                    "losstol": 300,
+                    "fitwindow": 150,
+                    "veldead": 0.05000000074505806,
+                    "accdead": 0.5,
+                    "gyrosmooth": 0.4000000059604645,
+                    "gyrodead": 25,
+                    "fastvel": 1.5,
+                    "fastgain": 0.30000001192092896,
+                    "rotmax": 400,
+                    "envattack": 30,
+                    "envrelease": 300,
+                    "radius": 0.07999999821186066,
+                    "closet": 0.3499999940395355,
+                    "opent": 0.550000011920929,
+                    "fistdeg": 220,
+                    "triggate": "open",
+                    "trigsensor": "palm",
+                    "trigvel": 0.800000011920929,
+                    "trigstop": 0.30000001192092896,
+                    "triggap": 150,
+                    "sendriot": 1,
+                    "senddirect": 1
+                },
+                "body3d": {
+                    "minvis": 0.5,
+                    "holdlast": 1,
+                    "filteron": 1,
+                    "filterxy": 1,
+                    "mincutoff": 1,
+                    "beta": 1,
+                    "filterz": 1,
+                    "mincutoffz": 0.5,
+                    "betaz": 0.5,
+                    "oscsend": 1
+                },
+                "head_ypr": {
+                    "smooth": 0.6000000238418579,
+                    "minvis": 0.5,
+                    "eyegain": 2,
+                    "profilelimit": 0.6000000238418579,
+                    "yawon": 0.5576,
+                    "yawoff": 0.5687000155448914,
+                    "pitchon": 0.05000000074505806,
+                    "pitchoff": 0.05000000074505806,
+                    "rollon": 15,
+                    "rolloff": 8,
+                    "oscsend": 1
+                },
+                "hands_feat": {
+                    "minscore": 0.5,
+                    "byside": 1,
+                    "swapsides": 0,
+                    "mirrorx": 0,
+                    "holdlast": 1,
+                    "oscsend": 1,
+                    "featsend": 1
+                },
+                "body_feat_local": {
+                    "minvis": 0.5,
+                    "scalesmooth": 0.8999999761581421,
+                    "mirrorx": 0,
+                    "oscsend": 1,
+                    "featsend": 1
+                },
+                "mediapipe": {
+                    "hdetectconf": 0.10000000149011612,
+                    "hpresconf": 0.10000000149011612,
+                    "htrackconf": 0.10000000149011612,
+                    "pdetectconf": 0.33500000834465027,
+                    "ppresconf": 0.5,
+                    "ptrackconf": 0.5
+                }
+            }
+        },
+        "test preset two": {
+            "scope": "page",
+            "script": "head_ypr",
+            "page": "Seuils",
+            "hash": "97ba7e48",
+            "date": "2026-12-01 17:23",
+            "values": {
+                "head_ypr": {
+                    "smooth": 0.6000000238418579,
+                    "minvis": 0.5,
+                    "eyegain": 2,
+                    "profilelimit": 0.6000000238418579,
+                    "yawon": 0.7732,
+                    "yawoff": 0.5687000155448914,
+                    "pitchon": 0.05000000074505806,
+                    "pitchoff": 0.05000000074505806,
+                    "rollon": 15,
+                    "rolloff": 8
+                }
+            }
+        },
+        "reference": {
+            "scope": "page",
+            "script": "head_ypr",
+            "page": "Seuils",
+            "hash": "97ba7e48",
+            "date": "2026-12-01 17:57",
+            "values": {
+                "head_ypr": {
+                    "smooth": 0.599,
+                    "minvis": 0.499,
+                    "eyegain": 1.99,
+                    "profilelimit": 0.599,
+                    "yawon": 0.49,
+                    "yawoff": 0.49,
+                    "pitchon": 0.049,
+                    "pitchoff": 0.049,
+                    "rollon": 14.9,
+                    "rolloff": 7.9
+                }
+            },
+            "num": 1
+        },
+        "ref2": {
+            "scope": "page",
+            "script": "head_ypr",
+            "page": "Seuils",
+            "hash": "97ba7e48",
+            "date": "2026-12-01 20:49",
+            "values": {
+                "head_ypr": {
+                    "smooth": 0.61,
+                    "minvis": 0.51,
+                    "eyegain": 2.1,
+                    "profilelimit": 0.61,
+                    "yawon": 0.51,
+                    "yawoff": 0.5099999904632568,
+                    "pitchon": 0.051,
+                    "pitchoff": 0.051,
+                    "rollon": 15.1,
+                    "rolloff": 8.1
+                }
+            },
+            "num": 2
+        },
+        "ref3": {
+            "scope": "page",
+            "script": "head_ypr",
+            "page": "Seuils",
+            "hash": "97ba7e48",
+            "date": "2026-12-01 20:50",
+            "values": {
+                "head_ypr": {
+                    "smooth": 0.6626,
+                    "minvis": 0.7443,
+                    "eyegain": 2.963,
+                    "profilelimit": 0.7731,
+                    "yawon": 0.7191,
+                    "yawoff": 0.7083,
+                    "pitchon": 0.3577,
+                    "pitchoff": 0.3559,
+                    "rollon": 32.36,
+                    "rolloff": 32.03
+                }
+            },
+            "num": 3
+        }
+    }
+}

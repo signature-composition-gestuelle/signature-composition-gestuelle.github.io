@@ -1,0 +1,7 @@
+# Événements. L'accueil affiche « Prochain événement » tant que la date de fin n'est pas passée.
+- start: 2026-12-02
+  end: 2026-12-04
+  dates: "2 – 4 décembre 2026"
+  title: "Résidence et journée d'étude · Écriture musicale, geste et intelligence artificielle"
+  place: "Uni Mail, Genève · HEM"
+  anchor: residence-2026-12

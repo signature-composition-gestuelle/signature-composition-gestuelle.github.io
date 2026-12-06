@@ -1,0 +1,248 @@
+# Guide de l'interface (pour le musicien) : un texte court par réglage, orienté vers l'effet.
+# Fichier site/guide.yaml : lu par build.py pour la page Interface (interface/) et ses sous-pages par script (interface/<alias>/).
+#   onglet     nom court de l'onglet sur la page Interface ; court : sa description
+#   but        à quoi sert ce script, en une ou deux phrases
+#   avant      à faire avant de jouer (facultatif)
+#   essentiels [nom, texte] : les réglages qu'on touche le plus, dans l'ordre d'importance
+#   fins       [nom, texte] : réglages fins, pour aller plus loin
+#   ignores    réglages volontairement absents du guide (envoi OSC : le voyant du script suffit)
+#   symptomes  [ce qu'on observe, quoi faire]
+#   exemple    un message Max
+
+body_feat_local:
+  onglet: "Posture"
+  court: "Reconnaître les postures du corps."
+  but: "Reconnaît la posture du corps : il envoie à Max la position des épaules, coudes, poignets et hanches, mesurée par rapport au corps lui-même. Peu importe où l'on se tient dans l'image ou à quelle distance de la caméra."
+  essentiels:
+    - [minvis, "Le corps doit être bien visible (de 0 à 1) pour que la taille du corps soit mise à jour. Monter si la mesure « respire » quand on se tourne."]
+    - [scalesmooth, "Stabilité de la taille du corps. Haut (0,9) = stable ; plus bas si l'on avance ou recule beaucoup et que la mesure tarde à suivre."]
+  ignores: [oscsend, featsend]
+  symptomes:
+    - ["Les postures sont mal reconnues après avoir changé de place ou de distance", "Attendre une seconde de face, bien visible : la taille du corps se recale. Monter « Visibilité min du tronc » si cela se reproduit."]
+    - ["Les postures sont inversées gauche / droite", "Le miroir a changé depuis l'enregistrement des postures. Il est verrouillé : le remettre comme à l'enregistrement (cadenas, puis case)."]
+  exemple: "/body_feat_local/scalesmooth 0.95"
+
+body3d:
+  onglet: "Corps 3D"
+  court: "Bras, buste, en trois dimensions."
+  but: "Mesure en 3D la direction des bras, la position des poignets, l'inclinaison et la torsion du buste. Utile pour savoir si un bras est devant, sur le côté ou en l'air."
+  essentiels:
+    - [mincutoff, "Lissage des mouvements dans le plan de l'image. Plus bas = plus calme à l'arrêt, mais en retard sur les gestes lents."]
+    - [mincutoffz, "Lissage de la profondeur (devant / derrière), toujours plus agitée. Descendre si les valeurs de profondeur tremblent."]
+    - [beta, "Réactivité dans les gestes rapides (plan de l'image). Monter si les gestes rapides arrivent en retard."]
+    - [betaz, "Réactivité dans les gestes rapides (profondeur)."]
+  fins:
+    - [minvis, "Les épaules, coudes, poignets et hanches doivent être visibles au moins à ce point (de 0 à 1) ; sinon la mesure s'arrête."]
+    - [holdlast, "Quand le corps est perdu, garde les dernières valeurs au lieu de tomber à zéro."]
+    - [filteron, "Lissage général, activé. Le couper seulement pour comparer avec le signal brut."]
+    - [filterxy, "Lissage dans le plan de l'image."]
+    - [filterz, "Lissage de la profondeur."]
+  ignores: [oscsend]
+  symptomes:
+    - ["Les valeurs tremblent quand on ne bouge pas", "Baisser les deux « min cutoff », surtout celui de z."]
+    - ["Les valeurs suivent les gestes rapides avec retard", "Monter les deux « beta »."]
+    - ["Tout tombe à zéro par moments", "Un membre sort du cadre ou est caché : se recadrer, ou baisser « Visibilité min »."]
+  exemple: "/body3d/mincutoffz 0.3"
+
+body_still:
+  onglet: "Arrêts"
+  court: "Mouvement et petits arrêts."
+  but: "Mesure combien le corps bouge, et repère les arrêts, même brefs. Sert à valider une posture au moment où l'on s'immobilise, ou comme quantité de mouvement pour le son."
+  avant: "Appuyer sur **Calibrer le repos** et rester immobile 2 secondes : les seuils se règlent d'après votre propre tremblement. À refaire si la caméra, la lumière ou la distance changent."
+  essentiels:
+    - [calibrate, "Rester immobile 2 s après l'appui : règle les deux seuils ci-dessous."]
+    - [hold, "Combien de temps il faut rester immobile pour que l'arrêt compte. Court (100 ms) pour les petits arrêts entre deux postures, long pour les poses tenues."]
+    - [stillon, "En dessous, on est immobile. Monter si les arrêts ne sont jamais détectés ; baisser si un mouvement lent passe pour un arrêt."]
+    - [stilloff, "Au-dessus, on bouge de nouveau. Toujours au-dessus du seuil immobile."]
+    - [measure, "« Moyenne » : tout le corps compte. « Point le plus rapide » : un seul bras qui bouge suffit à empêcher l'arrêt."]
+  fins:
+    - [points, "Les parties du corps surveillées (numéros MediaPipe : 11-16 épaules, coudes, poignets ; 23-24 hanches ; 25-28 genoux, chevilles)."]
+    - [window, "Durée de la mesure du mouvement. Plus longue = plus calme, mais les arrêts arrivent plus tard."]
+    - [smooth, "Lissage de la quantité de mouvement."]
+    - [calfactor, "Marge de la calibration. Monter si des arrêts sont manqués après calibration."]
+    - [minvis, "Une partie du corps moins visible que ce seuil ne compte pas."]
+    - [losstol, "Si le corps disparaît plus longtemps, l'arrêt en cours se termine."]
+    - [sendmode, "« Début et fin » : un message au début et à la fin de l'arrêt. « Continu » : le message est répété pendant l'arrêt."]
+    - [repeat, "Intervalle des répétitions en mode continu."]
+  ignores: [oscsend, motionsend]
+  symptomes:
+    - ["Aucun arrêt n'est détecté", "Calibrer le repos ; sinon monter « Seuil immobile » ou raccourcir « Durée de maintien »."]
+    - ["Des arrêts apparaissent pendant des mouvements lents", "Baisser « Seuil immobile », ou allonger « Durée de maintien »."]
+    - ["Un bras qui bouge n'empêche pas l'arrêt", "Mesure : « Point le plus rapide »."]
+  exemple: "/body_still/hold 250"
+
+head_ypr:
+  onglet: "Tête"
+  court: "Tourner, hocher, pencher."
+  but: "Suit la tête : tourner (« non »), lever ou baisser (« oui »), pencher vers l'épaule. Chaque mouvement donne une valeur continue et un état gauche / centre / droite (ou haut / centre / bas)."
+  avant: "Tête droite et de face, appuyer sur **Calibrer** : cette position devient le centre. À faire en début de séance."
+  essentiels:
+    - [calibrate, "La position actuelle de la tête devient le centre."]
+    - [yawon, "Jusqu'où tourner la tête pour déclencher l'état gauche ou droite. 0,5 ≈ un peu plus de 45° ; 0,8 ≈ presque de profil."]
+    - [yawoff, "Où l'état revient au centre. Toujours plus bas que l'entrée : l'écart évite que l'état clignote."]
+    - [pitchon, "Combien lever ou baisser la tête pour déclencher l'état haut ou bas."]
+    - [pitchoff, "Où l'état revient au centre, plus bas que l'entrée."]
+    - [rollon, "Combien pencher la tête (en degrés) pour déclencher l'état penché."]
+    - [rolloff, "Où l'état revient au centre, plus bas que l'entrée."]
+    - [smooth, "Lissage des mouvements de la tête. Plus haut = plus calme mais plus lent."]
+  fins:
+    - [profilelimit, "Quand la tête est presque de profil, lever / baisser et pencher ne sont plus mesurés (ils deviennent faux) : ils gardent leur dernière valeur."]
+    - [eyegain, "Équilibre entre les yeux et les oreilles pour mesurer la rotation. Monter si la rotation reste faible quand les oreilles sont cachées (cheveux, capuche)."]
+    - [minvis, "Le visage doit être visible au moins à ce point (de 0 à 1)."]
+  ignores: [oscsend]
+  symptomes:
+    - ["Au repos, la tête n'est pas au centre (valeurs pas à 0)", "Recalibrer, tête droite et de face."]
+    - ["L'état clignote autour du seuil", "Écarter « entrée » et « retour », ou monter « Lissage »."]
+    - ["Il faut tourner la tête trop loin pour déclencher", "Baisser « Yaw : entrée » (et « retour » en dessous)."]
+    - ["Lever ou baisser la tête ne réagit plus quand elle est tournée", "Normal de profil ; sinon monter « Limite de profil »."]
+  exemple: "/head_ypr/yawon ramp 0.7 2000"
+
+hands_feat:
+  onglet: "Mains"
+  court: "La forme des mains."
+  but: "Décrit la forme des deux mains (pliure de chaque doigt, écartement, pincements, orientation de la paume) et la position de leurs 21 points. Sert à reconnaître des formes de main dans Max."
+  essentiels:
+    - [minscore, "À quel point MediaPipe doit être sûr qu'il voit une main (de 0 à 1). Monter si des mains fantômes apparaissent ; baisser si une main disparaît trop souvent."]
+    - [holdlast, "Quand une main est perdue, garde sa dernière forme au lieu de tomber à zéro."]
+  ignores: [oscsend, featsend]
+  symptomes:
+    - ["La main droite arrive comme main gauche", "Le réglage « Inverser gauche/droite » est verrouillé : cliquer sur le cadenas, cocher, reverrouiller. À vérifier une fois avec la main droite seule."]
+    - ["Une main disparaît souvent", "Baisser « Score min », améliorer la lumière, ou baisser les seuils des mains de MediaPipe (script mediapipe)."]
+  exemple: "/hands_feat/minscore 0.7"
+
+baguette_stroke:
+  onglet: "Frappes"
+  court: "Frappes de poignet mimées."
+  but: "Détecte les frappes de poignet mimées, mains nues : l'instant de la frappe, sa force, le type de coup (complet, vers le bas, petit coup, vers le haut) et la prise. Les valeurs par défaut sont celles qui ont donné les meilleurs résultats aux tests."
+  avant: "Posture de jeu : doigts repliés, pouce tendu posé dessus. Une bonne lumière aide beaucoup : la main est souvent perdue au moment le plus rapide de la frappe, à cause du flou."
+  essentiels:
+    - [minpeak, "Vitesse minimale pour qu'un geste compte comme frappe. Baisser si les frappes douces ne passent pas ; monter si des gestes de placement déclenchent."]
+    - [minamp, "Hauteur minimale de la frappe (en degrés). Baisser pour les très petits coups ; monter contre les rebonds."]
+    - [velmax, "Vitesse de la frappe la plus forte (force 1). Régler pour que vos frappes les plus fortes approchent 1."]
+    - [mininterval, "Temps minimal entre deux frappes d'une même main : 120 ms ≈ 8 frappes par seconde au plus."]
+    - [trigmode, "« À l'impact » : la frappe part quand le geste s'arrête. « Anticipé » : elle part pendant la descente, 50 à 200 ms plus tôt, mais la force est un peu sous-estimée."]
+    - [posturegate, "Les frappes ne comptent qu'en posture de jeu (doigts repliés). Couper pour jouer main ouverte."]
+  fins:
+    - [signal, "Ce qui est suivi : le pouce (le plus fiable dans la posture de jeu), la paume, ou la cassure du poignet."]
+    - [downvel, "Vitesse à partir de laquelle une descente commence."]
+    - [stopratio, "À quel point la vitesse doit retomber pour déclarer l'impact (fraction de la vitesse maximale)."]
+    - [stopvel, "Vitesse d'arrêt minimale, en plus de l'arrêt relatif."]
+    - [highamp, "Hauteur qui sépare un petit mouvement d'un grand, pour reconnaître le type de coup."]
+    - [posttime, "Temps d'observation après la frappe pour reconnaître le type de coup."]
+    - [rotreject, "Refuse les fausses frappes dues à une rotation de la main."]
+    - [cohmin, "Pour une vraie frappe, la paume descend avec le pouce. Monter si des rotations du pouce déclenchent."]
+    - [tiltmax, "Redressement maximal de la paume pendant une frappe (en degrés)."]
+    - [rollmax, "Rotation de l'avant-bras : laissée à 180 (ignorée), elle ne distingue pas les vraies frappes."]
+    - [curlmin, "Pliure des doigts nécessaire pour être en posture de jeu."]
+    - [thumbmax, "Pliure maximale du pouce : laissée à 270 (ignorée)."]
+    - [posturehold, "La posture reste valable ce temps : un doigt qui se déplie un instant ne bloque pas la frappe."]
+    - [gripam, "Inclinaison de la paume à partir de laquelle la prise est dite « américaine »."]
+    - [gripfr, "Inclinaison à partir de laquelle la prise est dite « française » (pouce vers le haut)."]
+    - [palmsource, "D'où vient la main : le modèle des mains (par défaut) ou la pose, en secours si la main se perd trop."]
+    - [minscore, "À quel point MediaPipe doit être sûr qu'il voit une main."]
+    - [minvis, "Visibilité minimale du coude et du poignet."]
+    - [losstol, "Une main perdue moins longtemps ne coupe pas la frappe."]
+    - [filteron, "Lissage du geste, activé."]
+    - [mincutoff, "Lissage au repos."]
+    - [beta, "Réactivité dans les gestes rapides."]
+  ignores: [oscsend]
+  symptomes:
+    - ["Les frappes douces ne passent pas", "Baisser « Vitesse min de frappe », puis « Amplitude min »."]
+    - ["Des gestes de placement déclenchent des frappes", "Monter « Vitesse min de frappe » et « Amplitude min »."]
+    - ["Une frappe compte deux fois", "Monter « Intervalle min »."]
+    - ["La force est toujours au maximum (ou toujours faible)", "Monter (ou baisser) « Vitesse pour intensité 1 »."]
+    - ["Le son arrive trop tard", "Déclenchement : « Anticipé »."]
+    - ["Rien ne passe alors que la main frappe", "Vérifier la posture de jeu (doigts repliés), ou couper « Frappes seulement en posture de jeu »."]
+    - ["Tourner la main déclenche des frappes", "Monter « Cohérence paume / pouce min », baisser « Redressement de la paume max »."]
+  exemple: "/baguette_stroke/minpeak 80"
+
+draw_stroke:
+  onglet: "Tracés"
+  court: "Dessiner une figure dans l’air."
+  but: "Dessiner dans l'air une figure à reconnaître : un geste de la main commence le tracé (poing fermé, main ouverte ou index tendu, au choix), un autre le termine."
+  essentiels:
+    - [drawmode, "Le geste qui dessine : poing fermé (on ferme pour commencer, on rouvre pour finir), main ouverte (l'inverse), ou index tendu (les autres doigts repliés ; c'est le bout de l'index qui dessine). L'index tendu est souvent le mieux suivi."]
+    - [hand, "La main qui dessine : droite, gauche, ou les deux."]
+    - [closet, "En dessous de cette ouverture, la main est fermée (début du tracé en poing fermé, fin en main ouverte). Monter si le poing n'est pas reconnu."]
+    - [opent, "Au-dessus, la main est ouverte. Toujours au-dessus du seuil de fermeture."]
+    - [smooth, "Lissage du tracé. Monter si le trait est dentelé ; baisser si les angles s'arrondissent trop."]
+    - [mindur, "Un tracé plus court que cette durée est annulé."]
+    - [minlen, "Un tracé plus petit que cette longueur est annulé (1 = la taille du buste)."]
+  fins:
+    - [openrel, "Le tracé se termine aussi quand la main change assez (se rouvre ou se referme de cette quantité), même sans franchir le seuil. Baisser si les tracés finissent trop tard."]
+    - [indexmax, "Index tendu : jusqu'où l'index peut être plié et compter comme tendu."]
+    - [othersmin, "Index tendu : combien les autres doigts doivent être repliés."]
+    - [maxdur, "Un tracé plus long que cette durée est annulé (0 = pas de limite)."]
+    - [posefallback, "Si la main est perdue pendant le tracé, le poignet prend le relais : le tracé continue."]
+    - [relaymax, "Si la main ne revient pas dans ce temps, le tracé est annulé."]
+    - [posevis, "Le poignet doit être visible au moins à ce point pour prendre le relais."]
+    - [locklabel, "Pendant un tracé, la main ne peut pas être confondue avec l'autre (laisser actif)."]
+    - [maxjump, "Un saut brusque du point est ignoré. Baisser si des pointes parasites apparaissent."]
+    - [confirm, "La main doit rester fermée (ou ouverte) ce temps avant que cela compte : évite les coupures."]
+    - [trimstart, "Retire le début du tracé (le temps de fermer la main)."]
+    - [trimend, "Retire la fin du tracé (le temps d'ouvrir la main). Monter si les tracés finissent par un crochet."]
+    - [fistdeg, "Pliure des doigts qui correspond à un poing complet. Baisser si un poing serré n'est pas reconnu comme fermé."]
+    - [frame, "Coordonnées du tracé : par rapport au corps (par défaut, indépendantes de la place dans l'image) ou à l'image. Ne pas changer après avoir enregistré des figures."]
+    - [minscore, "À quel point MediaPipe doit être sûr qu'il voit une main."]
+    - [losstol, "Si la main est perdue plus longtemps pendant un tracé, le tracé est annulé."]
+  ignores: [oscsend, sendlive, verbose]
+  symptomes:
+    - ["Le tracé ne commence pas en fermant le poing", "Monter « Fermée sous », ou baisser « Flexion du poing »."]
+    - ["Le tracé se coupe tout seul", "Monter « Confirmation », « Durée max du relais », ou baisser « Fin si l'ouverture change de »."]
+    - ["L'index tendu ne commence pas de tracé", "Monter « pliure max de l'index », ou baisser « pliure min des autres doigts »."]
+    - ["Des tracés longs sont annulés", "Monter « Durée max »."]
+    - ["Les tracés finissent par un crochet", "Monter « Couper à la fin »."]
+    - ["Les petites figures sont annulées", "Baisser « Longueur min » ou « Durée min »."]
+  exemple: "/draw_stroke/hand both"
+
+vimu:
+  onglet: "Capteurs"
+  court: "Capteurs de mouvement virtuels."
+  but: "Transforme chaque main en capteur de mouvement virtuel (comme un accéléromètre et un gyroscope posés sur la paume et le bout de l'index) : vitesse, accélération, rotation, et un déclenchement sur un geste vif suivi d'un arrêt. Pour jouer des sons avec, voir le [vimu-sampler](../../patch/vimu-sampler/index.html)."
+  essentiels:
+    - [triggate, "Quand le déclenchement est permis : main ouverte, main fermée, ou toujours."]
+    - [trigsensor, "Ce qui déclenche : la paume ou le bout de l'index."]
+    - [trigvel, "Vitesse minimale du geste pour déclencher. Baisser si les gestes doux ne déclenchent pas."]
+    - [trigstop, "Le déclenchement part quand le geste s'arrête net : plus haut = un arrêt moins franc suffit."]
+    - [triggap, "Temps minimal entre deux déclenchements."]
+    - [rotmax, "Vitesse de rotation qui donne l'enveloppe maximale (1). Baisser pour que de petites rotations sonnent fort."]
+    - [envrelease, "Combien de temps l'enveloppe de rotation met à retomber : le son se prolonge après le geste."]
+  fins:
+    - [envattack, "Temps de montée de l'enveloppe de rotation."]
+    - [gyrodead, "Rotation ignorée au repos (le tremblement ne compte pas)."]
+    - [gyrosmooth, "Lissage de la rotation."]
+    - [fastvel, "Au-delà de cette vitesse, la rotation est peu fiable et atténuée."]
+    - [fastgain, "Part de la rotation gardée dans les gestes rapides. Baisser si des rotations fantômes apparaissent."]
+    - [radius, "Taille de la main, pour décider si un geste est plutôt une rotation ou un déplacement."]
+    - [fitwindow, "Durée du calcul de la vitesse et de l'accélération. Plus longue = plus calme mais en retard."]
+    - [veldead, "Vitesse ignorée au repos."]
+    - [accdead, "Accélération ignorée au repos."]
+    - [closet, "En dessous de cette ouverture, la main est fermée."]
+    - [opent, "Au-dessus, la main est ouverte."]
+    - [fistdeg, "Pliure des doigts qui correspond à un poing complet."]
+    - [minscore, "À quel point MediaPipe doit être sûr qu'il voit une main."]
+    - [minvis, "Visibilité minimale du poignet."]
+    - [losstol, "Au-delà de cette perte, le capteur repart de zéro."]
+  ignores: [sendriot, senddirect]
+  symptomes:
+    - ["Les gestes doux ne déclenchent pas", "Baisser « Vitesse min du geste »."]
+    - ["Un geste déclenche deux fois", "Monter « Intervalle min »."]
+    - ["La rotation bouge alors que la main est immobile", "Monter « Bruit de rotation au repos »."]
+    - ["Des rotations apparaissent dans les gestes rapides", "Baisser « Rotation gardée en geste rapide »."]
+  exemple: "/vimu/trigvel 0.6"
+
+mediapipe:
+  onglet: "MediaPipe"
+  court: "Voir les mains et le corps."
+  but: "Les seuils de MediaPipe lui-même : à partir de quand il accepte de voir une main ou un corps. Ils agissent avant tous les scripts."
+  essentiels:
+    - [hdetectconf, "Mains : facilité à trouver une main qui entre dans l'image. Plus bas = trouvée plus vite, mais des mains fantômes peuvent apparaître. Conseillé : 0,3 à 0,5."]
+    - [hpresconf, "Mains : à quel point la main doit rester sûre pour ne pas être perdue. Conseillé : 0,3 à 0,5."]
+    - [htrackconf, "Mains : qualité du suivi d'une image à l'autre. Plus haut = plus sûr, mais perdu plus souvent dans les gestes rapides. Conseillé : 0,3 à 0,5."]
+    - [pdetectconf, "Corps : facilité à trouver une personne."]
+    - [ppresconf, "Corps : à quel point la personne doit rester sûre pour ne pas être perdue."]
+    - [ptrackconf, "Corps : qualité du suivi d'une image à l'autre."]
+  symptomes:
+    - ["Des mains apparaissent là où il n'y en a pas", "Monter les trois seuils des mains vers 0,5."]
+    - ["Les mains se perdent dans les gestes rapides", "Baisser « Min Tracking Confidence » des mains, puis « Presence »."]
+  exemple: "/mediapipe/hdetectconf 0.4"

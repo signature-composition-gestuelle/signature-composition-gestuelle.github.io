@@ -1,0 +1,44 @@
+# Construit et publie le site SigNature à chaque modification du dépôt.
+# Sources : site/ (textes, description des scripts), touchdesigner/ (réglages lus dans le code), _atelier/ (générateur, feuille de style).
+# Réglage nécessaire une seule fois : Settings › Pages › Source = « GitHub Actions ».
+name: Publier le site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Installer les outils
+        run: pip install -r _atelier/requirements.txt
+      - name: Construire les pages
+        run: python _atelier/build.py . _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v5

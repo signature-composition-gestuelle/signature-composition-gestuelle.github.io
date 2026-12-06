@@ -1,0 +1,49 @@
+{
+ "presets": {
+  "readme": {
+   "num": 1,
+   "gauche": {
+    "mode": 1,
+    "porte": 2,
+    "dead": 25,
+    "relance": 1,
+    "random": 0,
+    "courbe": "oct",
+    "vmin": 0,
+    "rotmax": 360,
+    "ref": 180,
+    "inertie": 200,
+    "hyst": 0.7,
+    "arret": "vitesse",
+    "fixe": 1,
+    "onset": 0.05,
+    "seuil": 0.3,
+    "vmax": 2,
+    "lacher": 10
+   },
+   "droite": {
+    "mode": 1,
+    "porte": 2,
+    "dead": 25,
+    "relance": 1,
+    "random": 0,
+    "courbe": "oct",
+    "vmin": 0,
+    "rotmax": 360,
+    "ref": 180,
+    "inertie": 200,
+    "hyst": 0.7,
+    "arret": "vitesse",
+    "fixe": 1,
+    "onset": 0.05,
+    "seuil": 0.3,
+    "vmax": 1,
+    "lacher": 20
+   }
+  }
+ },
+ "banque": {
+  "sources": [],
+  "sub": 1
+ }
+}

@@ -1,0 +1,605 @@
+# Description des scripts TouchDesigner pour le site.
+# Le tableau des réglages de chaque script est lu directement dans son fichier .py (onSetupParameters).
+# Ici : résumé, entrées, sorties CHOP, messages OSC (valeurs dans l'ordre), notes.
+#
+# osc / values : liste de [nombre, nom, description]. Les indices sont calculés par build.py,
+# qui vérifie que le total correspond à « n ».
+# rate : continu (chaque cuisson) · donnee (à chaque nouvelle donnée MediaPipe) · evenement
+# separate: true = un message OSC par valeur (adresse = nom de la valeur).
+
+ports:
+  oscout2: {port: 10301, role: "scripts récents"}
+  oscout3: {port: 10004, role: "état des mains (07), frappes du bras v1"}
+  oscout1: {port: 10101, role: "ancienne chaîne (OSC Out CHOP), à ne plus utiliser"}
+  oscin2:  {port: 10303, role: "retour Max → TD : /text et autres, écrits dans table1"}
+
+groups:
+  - {id: corps,  title: Corps}
+  - {id: tete,   title: Tête}
+  - {id: mains,  title: Mains}
+  - {id: gestes, title: Gestes}
+  - {id: outils, title: Outils}
+
+scripts:
+
+  - id: "01"
+    slug: 01-pose-image
+    file: touchdesigner/01_pose_image.py
+    patch: script_pose_en_coord_image
+    group: corps
+    title: Pose en coordonnées image
+    summary: Les 33 points du squelette en coordonnées image corrigées (y vers le haut, même unité sur les deux axes). Suivi d'un Filter CHOP en One Euro.
+    inputs: DAT pose_results du composant MediaPipe.
+    chop: "33 échantillons (un par point, ordre MediaPipe) : x, y, z, visibility. x ∈ [0, 1], y ∈ [0, 0.5625] en 16:9, origine en bas à gauche."
+    osc: []
+    notes:
+      - "Ensuite : Filter CHOP en One Euro, Filter per Sample = On, sur x y z seulement (dans le patch : filter9)."
+      - "Rendu : caméra orthographique, Ortho Width 1, Translate (0.5, 0.28125)."
+
+  - id: "02"
+    slug: 02-body-local-feat
+    file: touchdesigner/02_body_local_feat.py
+    patch: script_coordonnees_locales_dyn_and_features
+    group: corps
+    title: Repère du corps 2D
+    summary: Les points dans un repère qui suit le corps (origine = centre du tronc, unité = diagonale du tronc), et une sélection de points et d'angles pour reconnaître des postures.
+    inputs: Sortie du Filter One Euro après 01 (33 échantillons x y z visibility), branchée en entrée ou choisie dans « CHOP pose ».
+    chop: "33 échantillons : x y (repère du corps), z (d'origine), visibility, scale, torso_ok."
+    osc:
+      - addr: /body
+        dat: oscout2
+        rate: continu
+        n: 134
+        values:
+          - [132, "<point>_x _y _z _vis", "33 points dans l'ordre de MediaPipe (nose, left_eye_inner … right_foot_index), 4 valeurs chacun"]
+          - [1, scale, "taille du tronc (unité du repère), en coordonnées image"]
+          - [1, torso_ok, "1 si les 4 points du tronc sont visibles"]
+      - addr: /body/feat
+        dat: oscout2
+        rate: continu
+        n: 30
+        values:
+          - [24, "<point>_x _y _vis", "8 points (réglage « Points sélection ») : épaules, coudes, poignets, hanches (gauche puis droite)"]
+          - [1, left_elbow_angle, "pliure du coude gauche ÷ 180 (1 = bras tendu)"]
+          - [1, right_elbow_angle, "pliure du coude droit ÷ 180"]
+          - [1, left_shoulder_angle, "élévation du bras gauche ÷ 180 (0 = le long du corps)"]
+          - [1, right_shoulder_angle, "élévation du bras droit ÷ 180"]
+          - [1, torso_lean, "inclinaison du buste ÷ 90"]
+          - [1, shoulder_tilt, "inclinaison des épaules ÷ 90 (positif = épaule gauche plus haute)"]
+    notes:
+      - "Pour un classifieur : garder les 22 valeurs x, y et angles, sans les _vis."
+      - "Ne plus changer le miroir une fois des postures enregistrées."
+    max: Reconnaissance de posture (FluCoMa, fluid.mlpclassifier~) sur /body/feat.
+
+  - id: "03"
+    slug: 03-body3d-feat
+    file: touchdesigner/03_body3d_feat.py
+    patch: script_body3d_features
+    group: corps
+    title: Repère du tronc 3D
+    summary: Directions des bras, position des poignets, distances, inclinaison et torsion du buste, dans un repère 3D attaché au tronc (en mètres, gauche et droite anatomiques).
+    inputs: DAT pose_results (worldLandmarks).
+    chop: "1 échantillon : 24 features, valid, shoulder_width."
+    osc:
+      - addr: /body3d/feat
+        dat: oscout2
+        rate: continu
+        n: 25
+        values:
+          - [3, l_upperarm_x _y _z, "direction du bras gauche (épaule → coude)"]
+          - [3, l_forearm_x _y _z, "direction de l'avant-bras gauche (coude → poignet)"]
+          - [3, r_upperarm_x _y _z, "direction du bras droit"]
+          - [3, r_forearm_x _y _z, "direction de l'avant-bras droit"]
+          - [3, l_wrist_x _y _z, "poignet gauche dans le repère du tronc"]
+          - [3, r_wrist_x _y _z, "poignet droit dans le repère du tronc"]
+          - [1, wrists_dist, "distance entre les poignets"]
+          - [1, l_wrist_head, "distance poignet gauche – tête"]
+          - [1, r_wrist_head, "distance poignet droit – tête"]
+          - [1, lean_side, "inclinaison latérale du buste"]
+          - [1, lean_fwd, "inclinaison avant / arrière"]
+          - [1, twist, "torsion épaules / hanches"]
+          - [1, valid, "1 si la pose est exploitable"]
+    notes:
+      - "Repère : X vers la gauche de la personne, Y vers le haut le long du buste, Z vers l'avant."
+      - "Garder un CHOP Execute sur ce script : sans lui, /body3d/feat ne part plus quand son viewer n'est pas affiché."
+    max: "[vimu-sampler, version grilles](../../patch/vimu-sampler/index.html#grilles) : la position des poignets (12-17) et valid (24) choisissent le son de la case visée (`/body3d/feat` par `[s vimu_body3d]`)."
+
+  - id: "04"
+    slug: 04-body3d-axes
+    file: touchdesigner/04_body3d_axes.py
+    patch: "(pas dans le patch)"
+    group: corps
+    title: Axes du tronc à dessiner
+    summary: Les extrémités des trois axes du repère du tronc (celui du 03), en coordonnées image, pour les dessiner sur l'image et le squelette.
+    inputs: DAT pose_results.
+    chop: "1 échantillon : origin_x origin_y, X_x X_y X_z, Y_x Y_y Y_z, Z_x Z_y Z_z."
+    osc: []
+    notes:
+      - "Rendu : 3 Line SOP (origine → extrémité), X rouge, Y vert, Z bleu."
+
+  - id: "06"
+    slug: 06-body-profile
+    file: touchdesigner/06_body_profile.py
+    patch: "(pas dans le patch)"
+    group: corps
+    title: Orientation du corps
+    summary: Rotation du corps autour de la verticale (de face, de profil, de dos).
+    inputs: DAT pose_results (worldLandmarks, épaules et hanches).
+    chop: "1 échantillon : yaw (degrés, 0 = de face, ±90 = profil), profile (0 de face, 1 de profil), facing (1 face à la caméra, −1 de dos)."
+    osc: []
+    notes:
+      - "À lisser fortement et à combiner avec une hystérésis pour un état « de profil »."
+
+  - id: "12"
+    slug: 12-body-still
+    file: touchdesigner/12_body_still.py
+    patch: "(nouveau, à installer)"
+    group: corps
+    title: Mouvement et petits arrêts
+    summary: La quantité de mouvement du corps, et ses arrêts, même brefs. Sert à valider une posture reconnue dans Max quand on voit le petit arrêt.
+    inputs: Sortie du 02 (33 échantillons, x y dans le repère du corps, visibility).
+    chop: "1 échantillon : motion (u/s), still (0/1), still_time (s), onset (1 pendant une cuisson au début d'un arrêt), valid."
+    osc:
+      - addr: /body/motion
+        dat: oscout2
+        rate: donnee
+        n: 2
+        values:
+          - [1, motion, "vitesse du corps en unités de corps par seconde (fenêtre de 150 ms, lissée)"]
+          - [1, still, "1 pendant un arrêt"]
+      - addr: /body/still
+        dat: oscout2
+        rate: evenement
+        n: 3
+        values:
+          - [1, state, "1 au début d'un arrêt, 0 à la fin"]
+          - [1, motion, "mouvement à cet instant (u/s)"]
+          - [1, duree, "durée de l'arrêt en secondes (avec state 0)"]
+    notes:
+      - "« Calibrer le repos » : rester immobile 2 s ; les seuils sont réglés d'après le tremblement mesuré. À refaire si la caméra, l'éclairage ou la distance changent."
+      - "Validation environ 0,3 s après l'arrêt (simulation)."
+      - "Affichage avec fondu : still → Trigger CHOP (Attack 0.02, Sustain 1, Release 2) → Font Alpha de text5."
+    max: "Classer /body/feat en continu, garder la dernière classe stable (2 ou 3 fois), la valider sur /body/still 1, renvoyer /text <posture>."
+
+  - id: "05"
+    slug: 05-head-pose
+    file: touchdesigner/05_head_pose.py
+    patch: script_head_yaw_pitch_roll
+    group: tete
+    title: Rotations de la tête
+    summary: Yaw (« non »), pitch (« oui ») et roll (pencher) de la tête par rapport à une position calibrée, en continu et en états −1 / 0 / 1 avec hystérésis.
+    inputs: DAT pose_results (points du visage 0 à 10).
+    chop: "head_yaw head_pitch head_roll head_yaw_state head_pitch_state head_roll_state head_ok head_calibrated."
+    osc:
+      - addr: /head
+        dat: oscout2
+        rate: continu
+        n: 8
+        values:
+          - [1, yaw, "tourner la tête (≈ ±0.3 à 0.5 vers 45°, ±0.7 à 0.9 de profil)"]
+          - [1, pitch, "lever / baisser"]
+          - [1, roll, "pencher vers l'épaule"]
+          - [1, yaw_state, "−1 / 0 / 1"]
+          - [1, pitch_state, "−1 / 0 / 1"]
+          - [1, roll_state, "−1 / 0 / 1"]
+          - [1, ok, "1 si le visage est vu"]
+          - [1, calibrated, "1 après calibration"]
+    notes:
+      - "Recalibrer en début de session : tête droite, de face, bouton Calibrer."
+
+  - id: "07"
+    slug: 07-hands-open
+    file: touchdesigner/07_hands_open.py
+    patch: script_hands_status_with_pinky_dist
+    group: mains
+    title: Mains ouvertes ou fermées
+    summary: L'ouverture de chaque main d'après la pliure des doigts (3D), un état fermé / ouvert avec hystérésis, et la distance entre les auriculaires.
+    inputs: DAT hand_results.
+    chop: "left_open left_closed left_present right_open right_closed right_present pinky_dist pinky_dist_norm pinky_ok."
+    osc:
+      - addr: "/left_open … /pinky_ok"
+        dat: oscout3
+        rate: continu
+        separate: true
+        via: script_envoie_vers_oscout3
+        n: 9
+        values:
+          - [1, /left_open, "ouverture de la main gauche, 0 poing → 1 grande ouverte"]
+          - [1, /left_closed, "1 fermée, 0 ouverte (hystérésis)"]
+          - [1, /left_present, "1 si la main gauche est vue"]
+          - [1, /right_open, "ouverture de la main droite"]
+          - [1, /right_closed, "1 fermée, 0 ouverte"]
+          - [1, /right_present, "1 si la main droite est vue"]
+          - [1, /pinky_dist, "distance des auriculaires, en largeurs d'image"]
+          - [1, /pinky_dist_norm, "la même, en tailles de paume"]
+          - [1, /pinky_ok, "1 si les deux mains sont vues"]
+    notes:
+      - "Ne lire closed que si present = 1."
+      - "Envoyé par script_envoie_vers_oscout3, un message par valeur. Activer « Only Changed » pour ne pas envoyer 9 messages à chaque image."
+    max: "Patch from_TD_OscOut3 : h1openCloseSound, h2openCloseSound."
+
+  - id: "08"
+    slug: 08-hands-points-feat
+    file: touchdesigner/08_hands_points_feat.py
+    patch: script_hands_points_and_features
+    group: mains
+    title: Points et forme des mains
+    summary: Les 21 points de chaque main en coordonnées image, et 35 mesures de forme par main (pliures, écartements, pincements, orientation) pour reconnaître des formes de main.
+    inputs: DAT hand_results.
+    chop: "1 échantillon, 202 canaux : h1:<point>:x/y/z, h1:Leftness h1:Rightness h1:valid, puis h2 ; h1:f:… et h2:f:… (features)."
+    osc:
+      - addr: /hands
+        dat: oscout2
+        rate: continu
+        n: 132
+        values:
+          - [21, "h1 : <point> x", "main gauche, x des 21 points (wrist, thumb_cmc … pinky_tip)"]
+          - [21, "h1 : <point> y", "main gauche, y"]
+          - [21, "h1 : <point> z", "main gauche, z"]
+          - [3, "h1 : Leftness Rightness valid", "scores de côté et validité"]
+          - [21, "h2 : <point> x", "main droite, x"]
+          - [21, "h2 : <point> y", "main droite, y"]
+          - [21, "h2 : <point> z", "main droite, z"]
+          - [3, "h2 : Leftness Rightness valid", "scores de côté et validité"]
+      - addr: /hands/feat
+        dat: oscout2
+        rate: continu
+        n: 70
+        values:
+          - [15, "h1 : *_bend", "15 pliures (0 = tendu)"]
+          - [4, "h1 : spread_*", "4 écartements entre doigts voisins"]
+          - [5, "h1 : *_tip_palm", "5 distances bout du doigt → paume"]
+          - [4, "h1 : pinch_*", "4 pincements pouce → doigt"]
+          - [6, "h1 : palm_n* dir_*", "orientation de la paume et de la main"]
+          - [1, "h1 : valid", "pas une feature"]
+          - [35, "h2 : idem", "main droite, même ordre"]
+    notes:
+      - "h1 = main gauche, h2 = main droite (tri par handedness). Vérifier avec la main droite seule ; sinon « Inverser gauche/droite »."
+      - "Forme seule : les 28 premières valeurs de chaque main ; forme + orientation : les 34."
+      - "Distances divisées par la taille de la paume (poignet → base du majeur)."
+
+  - id: "09"
+    slug: 09-baguette-stroke
+    file: touchdesigner/09_baguette_stroke.py
+    patch: baguette_stroke
+    group: gestes
+    title: Frappe de baguette
+    summary: "Les frappes de poignet mimées (mains nues ou prise hybride) : instant, intensité, type de coup. Signal : l'inclinaison du pouce."
+    inputs: DAT pose_results (avant-bras) et DAT hand_results (paume, pouce, posture).
+    chop: "l_* et r_* : hand_pitch, thumb_pitch, omega, hit, hit_vel, pre_amp, post_amp, stroke_type, posture_ok, valid, roll, rot_rej…"
+    osc:
+      - addr: /stroke
+        dat: oscout2
+        rate: evenement
+        n: 5
+        values:
+          - [1, side, "0 = gauche, 1 = droite"]
+          - [1, vel_norm, "intensité, 0 à 1 (vel_deg ÷ « intensité max »)"]
+          - [1, vel_deg, "vitesse angulaire à l'impact (°/s)"]
+          - [1, pre_amp, "amplitude de la descente (°)"]
+          - [1, grip, "prise"]
+      - addr: /stroke/type
+        dat: oscout2
+        rate: evenement
+        n: 4
+        values:
+          - [1, side, "0 = gauche, 1 = droite"]
+          - [1, type, "0 full, 1 down, 2 tap, 3 up"]
+          - [1, pre_amp, "amplitude avant (°)"]
+          - [1, post_amp, "amplitude après (°)"]
+      - addr: /percu
+        dat: oscout2
+        rate: donnee
+        n: 18
+        values:
+          - [9, "l_ : hand_pitch thumb_pitch forearm_pitch wrist_pitch palm_tilt grip posture_ok omega valid", "main gauche, en continu"]
+          - [9, "r_ : idem", "main droite"]
+    notes:
+      - "/stroke/type arrive environ 120 ms après /stroke (réglage Posttime)."
+      - "Réglages par défaut = réglages retenus après les tests (frappes_test1 à 5)."
+      - "Pour un jeu rythmique serré, combiner avec un capteur rapide (piézo, R-IoT) pour l'instant de frappe."
+
+  - id: "10"
+    slug: 10-draw-stroke
+    file: touchdesigner/10_draw_stroke.py
+    patch: script_draw_stroke
+    group: gestes
+    title: Tracés pour l'unistroke
+    summary: "Un tracé dans l'air pour la reconnaissance $1 (14_unistroke dans TD, ou unistroke.js dans Max) ; geste de dessin au choix : poing fermé, main ouverte ou index tendu."
+    inputs: DAT hand_results et pose_results (repère du corps, relais par le poignet de la pose).
+    chop: "l_* et r_* : x y open closed drawing npts valid relay active ibend obend ; strokes, cancels (compteurs)."
+    osc:
+      - addr: /draw/start
+        dat: oscout2
+        rate: evenement
+        n: 1
+        values:
+          - [1, côté, "0 = gauche, 1 = droite : le tracé commence"]
+      - addr: /draw/point
+        dat: oscout2
+        rate: donnee
+        n: 3
+        values:
+          - [1, côté, "0 / 1"]
+          - [2, x y, "position en direct, pour l'affichage"]
+      - addr: /draw/stroke
+        dat: oscout2
+        rate: evenement
+        n: "2 + 2n"
+        values:
+          - [1, côté, "0 / 1"]
+          - [1, n, "nombre de points"]
+          - ["2n", x1 y1 x2 y2 …, "le tracé nettoyé (début et fin coupés), pour apprendre ou reconnaître"]
+      - addr: /draw/cancel
+        dat: oscout2
+        rate: evenement
+        n: 2
+        values:
+          - [1, côté, "0 / 1"]
+          - [1, raison, "perte (main perdue), court, petit, long (au-delà de la durée max)"]
+    notes:
+      - "Ne plus changer le miroir une fois les modèles enregistrés : le sens du tracé compte."
+      - "Geste de dessin (page Main) : Poing fermé (fermer = début, ouvrir = fin), Main ouverte (ouvrir = début, fermer = fin, la main est mieux suivie), Index tendu (index droit et trois doigts repliés, pouce libre ; point suivi = bout de l'index ; canaux ibend / obend pour régler les seuils)."
+      - "Setup Parameters garde les réglages (seuls les nouveaux paramètres prennent leur valeur par défaut)."
+      - "Main perdue pendant un tracé (fréquent poing fermé) : le poignet de la pose prend le relais, décalé pour rester sur la paume ; le tracé finit au retour de la main ouverte, ou il est annulé au bout de la durée max du relais."
+      - "Pendant le tracé, la main est verrouillée sur le poignet de la pose choisi au début : une erreur d'étiquette gauche/droite de MediaPipe ou un saut trop grand est ignoré."
+      - "Fin du tracé aussi quand l'ouverture remonte d'un écart par rapport au poing (main ouverte vue par la tranche)."
+      - "Le Textport (Journal des tracés) donne la raison de chaque annulation, la durée, le nombre de points et ceux venus de la pose."
+    max: "unistroke.js : [route /draw/start /draw/point /draw/stroke /draw/cancel] → mbegin / mpoint / mstroke / erase."
+
+  - id: "14"
+    slug: 14-unistroke
+    file: touchdesigner/14_unistroke.py
+    patch: script_unistroke
+    group: gestes
+    title: Reconnaissance des tracés (unistroke dans TD)
+    summary: "Reconnaissance $1 des tracés de draw_stroke dans TouchDesigner, même calcul que unistroke.js ; modèles dans un fichier JSON par pièce, apprentissage avec validation (file d'attente)."
+    inputs: "Le Script CHOP de draw_stroke (sa mémoire : dernier tracé, annulations, tracé en cours)."
+    chop: "tx ty (trait en cours ou dernier tracé, coordonnées image), qx qy (tracé en attente), state score margin models labelid qn."
+    osc:
+      - addr: /unistroke/result
+        dat: oscout2
+        rate: evenement
+        n: 5
+        values:
+          - [1, côté, "0 = gauche, 1 = droite"]
+          - [1, nom, "geste reconnu, ou unknown (score trop faible), ambiguous (écart trop faible), none (aucun modèle)"]
+          - [1, score, "0 à 1 (pas une probabilité ; un bon tracé donne souvent 0,8 à 0,95)"]
+          - [1, écart, "score du 1er − score du 2e"]
+          - [1, meilleur, "geste le plus proche, même rejeté"]
+      - addr: /unistroke/top
+        dat: oscout2
+        rate: evenement
+        n: 7
+        values:
+          - [1, côté, "0 / 1"]
+          - [6, nom1 score1 nom2 score2 nom3 score3, "les trois gestes les plus proches"]
+      - addr: /unistroke/vector
+        dat: oscout2
+        rate: evenement
+        n: "1 + 2N"
+        values:
+          - [1, côté, "0 / 1"]
+          - ["2N", x1 y1 …, "vecteur normalisé (si activé), pour un classifieur FluCoMa"]
+      - addr: /unistroke/learned
+        dat: oscout2
+        rate: evenement
+        n: 2
+        values:
+          - [1, nom, "geste appris"]
+          - [1, nombre, "exemples de ce geste"]
+      - addr: /unistroke/models
+        dat: oscout2
+        rate: evenement
+        n: 2
+        values:
+          - [1, modèles, "nombre de modèles"]
+          - [1, classes, "nombre de gestes différents"]
+      - addr: /unistroke/queue
+        dat: oscout2
+        rate: evenement
+        n: 3
+        values:
+          - [1, taille, "tracés en attente de validation"]
+          - [1, meilleur, "geste le plus proche du plus ancien en attente"]
+          - [1, score, "son score"]
+      - addr: /unistroke/stroke
+        dat: oscout2
+        rate: evenement
+        n: "4 + 2n"
+        values:
+          - [1, côté, "0 / 1"]
+          - [1, nom, "comme /unistroke/result"]
+          - [1, score, "score du meilleur geste"]
+          - [1, n, "nombre de points"]
+          - ["2n", x1 y1 …, "le tracé dans le repère du tracé (corps), reconnu ou non (option)"]
+      - addr: /unistroke/known
+        dat: oscout2
+        rate: evenement
+        n: "k"
+        values:
+          - ["k", noms…, "gestes de la pièce chargée (à chaque changement)"]
+      - addr: /unistroke/active
+        dat: oscout2
+        rate: evenement
+        n: "k"
+        values:
+          - ["k", noms…, "gestes actifs (aucun = tous)"]
+      - addr: /unistroke/lexicon
+        dat: oscout2
+        rate: evenement
+        n: "k"
+        values:
+          - ["k", noms…, "gestes disponibles dans le lexique"]
+    notes:
+      - "Modèles : <dossier>/<pièce>.json (dossier par défaut gestes/ à côté du .toe, ou chemin complet), enregistré à chaque changement ; Enregistrer sous crée une nouvelle pièce. Points bruts : N et la rotation peuvent changer ensuite."
+      - "Lexique : <dossier>/lexique/<geste>.json ; exporter un geste (éventuellement sous un autre nom), ajouter des gestes du lexique à la pièce, retirer, renommer (réunit si le nom existe)."
+      - "Gestes actifs : seuls ces gestes sont reconnus (vide ou * = tous), réglables depuis Max (/unistroke/active un cercle) et enregistrés dans les presets de l'interface ; Gestes connus, Lexique et Tracés en attente en lecture seule."
+      - "Mode À valider : chaque tracé accepté entre dans une file ; Accepter l'apprend sous le nom en cours, Refuser le jette. La vidéo peut continuer."
+      - "Import d'un fichier de Max (unistroke.js savedict puis [dict] write) ou d'une autre pièce, en fusion ou en remplacement."
+      - "Affichage : outils/vue_unistroke.py construit la vue dans comp2 (trait) et comp7 (texte)."
+    max: "[route /unistroke/result] → [unpack 0 s 0. 0. s] ; les boutons passent par le pont (/td/pulse unistroke accept, refuse)."
+
+  - id: "15"
+    slug: 15-points-out
+    file: touchdesigner/15_points_out.py
+    patch: script_points_out
+    group: corps
+    title: Tous les points du squelette et des mains
+    summary: "Les 33 points de la pose et les 21 points de chaque main, x y z à la suite, longueur fixe, à chaque nouvelle donnée ; repère au choix : image corrigée, corps, ou monde 3D (mains recollées aux poignets de la pose)."
+    inputs: DAT pose_results et hand_results.
+    chop: "1 échantillon : pvalid lvalid rvalid, puis p<i>x p<i>y p<i>z, l<i>x …, r<i>x … (228 canaux)."
+    osc:
+      - addr: /points/pose
+        dat: oscout2
+        rate: donnee
+        n: 133
+        values:
+          - [1, valid, "1 si la pose est là"]
+          - [99, x0 y0 z0 … x32 y32 z32, "33 points dans l'ordre de MediaPipe (nose … right_foot_index)"]
+          - [33, vis0 … vis32, "visibilité de chaque point (option, à la fin)"]
+      - addr: /points/hand/l
+        dat: oscout2
+        rate: donnee
+        n: 65
+        values:
+          - [1, valid, "1 si la main gauche est là (sinon des zéros)"]
+          - [63, x0 y0 z0 … x20 y20 z20, "21 points (wrist … pinky_tip)"]
+          - [1, score, "score de la main (option, à la fin)"]
+      - addr: /points/hand/r
+        dat: oscout2
+        rate: donnee
+        n: 65
+        values:
+          - [1, valid, "main droite"]
+          - [63, x0 y0 z0 … x20 y20 z20, "21 points"]
+          - [1, score, "score de la main (option)"]
+    notes:
+      - "Format unique au choix : /points/all = pose, main gauche, main droite à la suite (263 valeurs, 228 sans visibilité ni scores)."
+      - "Indices : x du point i = 1 + 3i, y = 2 + 3i, z = 3 + 3i ; visibilité du point i de la pose = 100 + i."
+      - "Lissage One Euro en option (désactivé par défaut). Garder le script actif avec un CHOP Execute."
+    max: "[route /points/pose /points/hand/l /points/hand/r] → [zl slice 1] (valid) → [zl group 3] (un point à la fois)."
+
+  - id: "11"
+    slug: 11-virtual-imu
+    file: touchdesigner/11_virtual_imu.py
+    patch: script_virtual_imu
+    group: gestes
+    title: Capteurs virtuels
+    summary: Quatre capteurs inertiels virtuels (paume et index de chaque main) calculés à partir de MediaPipe, au format du R-IoT, plus un déclenchement.
+    inputs: DAT pose_results et DAT hand_results.
+    chop: "Pour chaque capteur : px py pz vx vy vz ax ay az gx gy gz speed acc rot rot_env rot_idx open closed hit hit_vel valid."
+    osc:
+      - addr: /<ID>/raw
+        dat: oscout2
+        rate: donnee
+        n: 22
+        values:
+          - [3, acc_x acc_y acc_z, "accélération (g, gravité incluse, repère de la main)"]
+          - [3, gyro_x gyro_y gyro_z, "vitesse de rotation (°/s ÷ 1000)"]
+          - [3, mag_x mag_y mag_z, "magnétomètre fictif"]
+          - [1, temp, "température fictive"]
+          - [1, button1, "1 = main fermée"]
+          - [1, button2, "1 = déclenchement"]
+          - [1, analog1, "enveloppe de rotation"]
+          - [1, analog2, "indice de rotation (0 translation, 1 rotation)"]
+          - [4, quat_w quat_x quat_y quat_z, "orientation"]
+          - [4, yaw pitch roll heading, "angles"]
+      - addr: /vimu/<capteur>
+        dat: oscout2
+        rate: donnee
+        n: 22
+        values:
+          - [3, px py pz, "position"]
+          - [3, vx vy vz, "vitesse"]
+          - [3, ax ay az, "accélération"]
+          - [3, gx gy gz, "rotation"]
+          - [5, speed acc rot rot_env rot_idx, "normes et rotation"]
+          - [2, open closed, "main ouverte / fermée"]
+          - [2, hit hit_vel, "déclenchement et sa vitesse"]
+          - [1, valid, "1 si le capteur est suivi"]
+      - addr: /vimu/hit
+        dat: oscout2
+        rate: evenement
+        n: 2
+        values:
+          - [1, capteur, "l_palm, l_index, r_palm ou r_index"]
+          - [1, vitesse_pic, "vitesse au moment du déclenchement (m/s)"]
+    notes:
+      - "ID par défaut : 11 12 21 22 (l_palm l_index r_palm r_index). Capteurs : l_palm, l_index, r_palm, r_index."
+      - "À vérifier avec de vraies données : bruit au repos, sens des axes, 1 g au repos."
+    max: "[vimu-sampler](../../patch/vimu-sampler/index.html) : chaque main joue un son avec la rotation de sa paume ou de son index (`/vimu/l_palm`, `/vimu/r_palm`… par `[s vimu_l_palm]`…). Il lit la rotation (14), l'enveloppe (15), la main fermée (18) et valid (21)."
+
+  - id: v1
+    slug: frappes-bras-v1
+    file: null
+    patch: script_detecte_farppe_main_droite, script_detecte_frappe_main_gauche
+    group: gestes
+    title: Frappes du bras (v1)
+    summary: Les frappes du bras dans l'espace, vers l'extérieur du corps, détectées au rebroussement de la vitesse du poignet, avec 11 descripteurs par frappe.
+    inputs: "Position du poignet (wrist, lwrist) et point de référence (ref = le nez), via filter9."
+    chop: "hit, vel, punch, vel_out, angles, position, direction ; debug : speed, acc, best_cos, fired_k, radial_cos…"
+    osc:
+      - addr: /hit1 (droite), /hit7 (gauche)
+        dat: oscout3
+        rate: evenement
+        n: 11
+        values:
+          - [1, vel, "élan avant l'impact"]
+          - [1, punch, "sécheresse de l'arrêt"]
+          - [1, vel_out, "rebond (vitesse après l'impact)"]
+          - [1, angle_in, "angle d'arrivée"]
+          - [1, angle_out, "angle de départ"]
+          - [1, bounce_angle, "angle de rebond"]
+          - [2, hit_x hit_y, "lieu de l'impact"]
+          - [3, dirx diry dirz, "direction de la frappe"]
+    notes:
+      - "Pas encore dans le dépôt : réglages écrits dans le code. À reprendre en script 13 (une seule version pour les deux mains, réglages dans le panneau)."
+      - "Détection : cosinus entre v(t) et v(t−k) sous −0,7 (≈ 135°), k de 2 à 5, anti-rebond 125 ms."
+
+  - id: mp_rate
+    slug: outil-mp-rate
+    file: touchdesigner/outils/mp_rate.py
+    patch: script2
+    group: outils
+    title: Cadence de MediaPipe
+    summary: Mesure la cadence réelle des nouvelles données de MediaPipe (le maillon le plus lent de la chaîne).
+    inputs: DAT pose_results ou hand_results.
+    chop: "rate_hz, dt_ms, dt_max_ms (saccades), dup_ratio (contenus répétés)."
+    osc: []
+    notes:
+      - "Mesure : 21 à 25 données par seconde."
+
+  - id: hands_table
+    slug: outil-hands-table
+    file: touchdesigner/outils/hands_table.py
+    patch: script1 (Script DAT)
+    group: outils
+    title: hand_results en tableau
+    summary: Affiche hand_results en tableau, une ligne par point. Outil d'observation, à désactiver ensuite.
+    inputs: DAT hand_results.
+    chop: "(Script DAT) côté, geste reconnu, x y z, wx wy wz."
+    osc: []
+
+  - id: json_table
+    slug: outil-json-table
+    file: touchdesigner/outils/json_table.py
+    patch: script2_generic_view_of_a_json (Script DAT)
+    group: outils
+    title: JSON en tableau
+    summary: Aplatit n'importe quel JSON en tableau (chemin, type, valeur), avec un filtre.
+    inputs: N'importe quel DAT JSON.
+    chop: "(Script DAT) chemin, type, valeur."
+    osc: []
+
+  - id: vue-unistroke
+    slug: outil-vue-unistroke
+    file: touchdesigner/outils/vue_unistroke.py
+    patch: (Text DAT, Run Script)
+    group: outils
+    title: Vue des tracés
+    summary: "Construit (ou complète) l'affichage de 14_unistroke dans l'image : trait en cours et dernier tracé en couleur, tracé en attente en violet, texte du résultat."
+    inputs: script_unistroke, comp2, comp7.
+    chop: "Base COMP vue_unistroke (out_trait -> comp2, out_texte -> comp7), chopexec_unistroke."
+    osc: []
+
